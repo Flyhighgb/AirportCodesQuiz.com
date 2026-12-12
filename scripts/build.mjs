@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { EASY, STORIES, FAQS, WELL_KNOWN, AIRLINES } from '../src/editorial.mjs';
 import { ARTICLES } from '../src/learn.mjs';
 
@@ -16,6 +17,8 @@ const ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || '';
 const ADSENSE_SLOT = process.env.ADSENSE_SLOT || '';
 const GA_ID = process.env.GA_ID || '';
 const TODAY = new Date().toISOString().slice(0, 10);
+// Cache-busting version for CSS/JS, so returning visitors never get stale styles.
+const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
 
 const airports = JSON.parse(readFileSync(join(ROOT, 'data/airports.json'), 'utf8'));
 const byCode = Object.fromEntries(airports.map(a => [a.iata, a]));
@@ -99,7 +102,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : '<meta name="robots" cont
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=${V}">
 ${ADSENSE_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>` : ''}
 ${GA_ID ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${GA_ID}');</script>` : ''}
 ${ld}
@@ -124,8 +127,8 @@ ${body}
 </div>
 <p class="foot-note">© ${new Date().getFullYear()} ${NAME}. Airport data from <a href="https://ourairports.com/data/" rel="nofollow">OurAirports</a> (public domain). Not affiliated with IATA or ICAO.</p>
 </div></footer>
-<script src="/quiz.js" defer></script>
-${scripts.map(s => `<script src="${s}" defer></script>`).join('')}
+<script src="/quiz.js?v=${V}" defer></script>
+${scripts.map(s => `<script src="${s}?v=${V}" defer></script>`).join('')}
 </body>
 </html>`;
 }
@@ -767,7 +770,7 @@ function mapPage() {
   const body = `<div class="wrap">${c.html}
 <h1>${title}</h1><p class="lede">${desc}</p>
 <div class="mapquiz" data-mapquiz><script type="application/json">${jsonScript(data)}</script>
-<svg class="world-map" viewBox="0 17 1000 394" role="img" aria-label="World map: click to place your guess"><rect class="sea" x="0" y="0" width="1000" height="500"/><path class="land" d="${LAND}"/></svg>
+<svg class="world-map" viewBox="0 17 1000 394" role="img" aria-label="World map: click to place your guess"><rect class="sea" x="0" y="0" width="1000" height="500" fill="#0e2350"/><path class="land" fill="#2d4a8a" stroke="#4766a8" stroke-width=".4" d="${LAND}"/></svg>
 <div class="map-panel"><p>Ten codes. Click the map where each airport is. Up to 1,000 points per round.</p><button class="btn btn-primary btn-lg map-start">Start the map quiz</button></div>
 <noscript><p>The map quiz needs JavaScript.</p></noscript></div>
 ${adSlot()}
@@ -833,10 +836,10 @@ const EMBEDS = [
 function embedPages() {
   for (const e of EMBEDS) {
     const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(e.title)} | ${NAME}</title>
-<meta name="robots" content="noindex"><link rel="canonical" href="${SITE}/quizzes/${e.slug}/"><link rel="stylesheet" href="/styles.css"></head>
+<meta name="robots" content="noindex"><link rel="canonical" href="${SITE}/quizzes/${e.slug}/"><link rel="stylesheet" href="/styles.css?v=${V}"></head>
 <body class="embed"><div class="embed-wrap">${e.block()}
 <p class="embed-credit">Powered by <a href="${SITE}/quizzes/${e.slug}/?utm_source=embed" target="_blank" rel="noopener">${NAME}</a> · <a href="${SITE}/embed-quiz/" target="_blank" rel="noopener">Embed this quiz</a></p></div>
-<script src="/quiz.js" defer></script></body></html>`;
+<script src="/quiz.js?v=${V}" defer></script></body></html>`;
     write(`/embed/${e.slug}/`, html, { sitemap: false });
   }
   const path = '/embed-quiz/';
