@@ -1,0 +1,13 @@
+{
+  "name": "airportcodesquiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "airportcodesquiz.com: free airport code quizzes and IATA code reference",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "data": "node scripts/prepare-data.mjs",
+    "serve": "python3 -m http.server 8787 -d dist"
+  },
+  "engines": { "node": ">=18" }
+}
