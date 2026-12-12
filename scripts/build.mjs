@@ -75,8 +75,9 @@ const NAV = [
   ['/learn/', 'Learn'],
 ];
 
-function layout({ path, title, description, body, jsonld = [], ogType = 'website', noindex = false, scripts = [] }) {
+function layout({ path, title, description: rawDesc, body, jsonld = [], ogType = 'website', noindex = false, scripts = [] }) {
   const url = SITE + path;
+  const description = rawDesc.length > 160 ? rawDesc.slice(0, 157).replace(/[\s,;:.(]+\S*$/, '') + '…' : rawDesc;
   const nav = NAV.map(([href, label]) => `<a href="${href}"${path.startsWith(href) ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   const ld = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: SITE + '/', potentialAction: { '@type': 'SearchAction', target: SITE + '/airports/{search_term_string}/', 'query-input': 'required name=search_term_string' } },
@@ -122,7 +123,7 @@ ${body}
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
 <div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li></ul></div>
-<div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
 <p class="foot-note">© ${new Date().getFullYear()} ${NAME}. Airport data from <a href="https://ourairports.com/data/" rel="nofollow">OurAirports</a> (public domain). Not affiliated with IATA or ICAO.</p>
@@ -259,6 +260,7 @@ function homePage() {
 <div class="cards">${[...SPECIAL, ...QUIZZES].map(quizCard).join('')}</div></section>
 ${adSlot()}
 <section class="section"><h2>Codes with a story</h2><p>Why is Chicago ORD and Orlando MCO? Tap a code to find out.</p><ul class="chips">${storyChips}</ul></section>
+<section class="section"><h2>Cities with more than one airport</h2><p>London has six airport codes and New York three. Which is which?</p><ul class="chips">${METROS.slice(0, 16).map(m => `<li><a href="${cityUrl(m)}">${esc(m.city)} <span class="muted">(${m.aps.map(x => x.iata).join(' ')})</span></a></li>`).join('')}</ul><p><a href="/cities/">All city airport codes →</a></p></section>
 <section class="section"><h2>Learn the codes</h2><div class="cards">${ARTICLES.map(a => `<a class="card" href="/learn/${a.slug}/"><h3>${esc(a.h1)}</h3><p>${esc(a.description.slice(0, 120))}…</p></a>`).join('')}</div></section>
 <section class="section"><h2>Look up any airport code</h2><p>Browse all ${airports.length.toLocaleString('en-GB')} airports alphabetically or by country.</p>
 <div class="az">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => `<a href="/airports/starting-with-${l.toLowerCase()}/">${l}</a>`).join('')}</div></section>
@@ -361,6 +363,18 @@ ${Object.entries(CONTINENTS).map(([k, ct]) => `<h2>${ct.emoji} ${ct.name}</h2><u
   write(path, layout({ path, title: `Airport Codes by Country: Lists & Quizzes for ${list.length} Countries | ${NAME}`, description: `Airport code lists and quizzes for ${list.length} countries, from the United States and United Kingdom to China and Brazil.`, body, jsonld: [c.ld] }), { priority: 0.8 });
 }
 
+function airportTitle(a) {
+  const city = a.city.split(/[\/(,]/)[0].trim();
+  const cityIn = norm(a.name).includes(norm(city));
+  const sn = a.name.replace(/International Airport$/, 'International').replace(/ Airport$/, '');
+  const lead = `${a.iata} Airport Code: `;
+  const options = [
+    `${lead}${a.name}${cityIn ? '' : ` (${city})`} | ${NAME}`, `${lead}${a.name}${cityIn ? '' : ` (${city})`}`,
+    `${lead}${sn}${cityIn ? '' : ` (${city})`}`, `${lead}${a.name}`, `${lead}${sn}`, `${lead}${city}`,
+  ];
+  return options.find(t => t.length <= 62) || options[options.length - 1];
+}
+
 function airportPages() {
   for (const a of airports) {
     const path = airportUrl(a);
@@ -407,6 +421,7 @@ ${a.elev !== null ? `<tr><th>Elevation</th><td>${a.elev.toLocaleString('en-GB')}
 <section class="insights" style="margin-top:24px"><h2>Decoding ${a.iata}</h2><p class="breakdown">${ins.breakdown}</p>
 ${ins.facts.length ? `<ul class="fact-list">${ins.facts.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</section>
 ${story ? `<section class="story" style="margin-top:24px"><h2>Why is it ${a.iata}?</h2><p>${esc(story)}</p></section>` : ''}
+${metroOf[a.iata] ? `<section style="margin-top:24px"><h2>Other ${esc(metroOf[a.iata].city)} airports</h2><p>${a.iata} is one of ${metroOf[a.iata].aps.length} airports serving ${esc(metroOf[a.iata].city)}${metroOf[a.iata].metro ? `, all covered by the city code <strong>${metroOf[a.iata].metro}</strong>` : ''}. <a href="${cityUrl(metroOf[a.iata])}">All ${esc(metroOf[a.iata].city)} airport codes</a>.</p><ul class="chips">${metroOf[a.iata].aps.filter(b => b !== a).map(b => `<li>${chip(b)}</li>`).join('')}</ul></section>` : ''}
 ${ins.confused.length ? `<section style="margin-top:24px"><h2>Don't confuse ${a.iata} with…</h2><p class="muted">These codes are just one letter different.</p><ul class="chips">${ins.confused.map(b => `<li>${chip(b)}</li>`).join('')}</ul></section>` : ''}
 </div>
 <aside>
@@ -425,7 +440,7 @@ ${cont ? `<a class="card" href="/quizzes/${cont.slug}/"><h3>${cont.name} airport
 <a class="card" href="/daily/"><h3>Daily Challenge</h3><p>10 new codes every day</p></a>
 </div></section>
 </div>`;
-    write(path, layout({ path, title: `${a.iata} Airport Code: ${a.name}, ${a.city} | ${NAME}`, description: desc, body, jsonld: [airportLd, c.ld, f.ld] }), { priority: a.size === 'large' ? 0.7 : 0.5 });
+    write(path, layout({ path, title: airportTitle(a), description: desc, body, jsonld: [airportLd, c.ld, f.ld] }), { priority: a.size === 'large' ? 0.7 : 0.5 });
   }
 }
 
@@ -437,6 +452,7 @@ function airportIndex() {
   const body = `<div class="wrap">${c.html}<h1>Airport codes A–Z</h1>
 <p class="lede">Every one of the ${airports.length.toLocaleString('en-GB')} airports with scheduled passenger flights and an IATA code. Choose a letter, or jump to a famous code.</p>
 ${az()}
+<p><a href="/cities/">Cities with more than one airport</a> · <a href="/airport-codes-list/">Download the full list (CSV)</a></p>
 <h2>Popular airport codes</h2><ul class="chips">${easyPool.map(a => `<li>${chip(a)}</li>`).join('')}</ul>
 <h2>Codes with a story</h2><ul class="chips">${Object.keys(STORIES).map(k => byCode[k]).filter(Boolean).map(a => `<li>${chip(a)}</li>`).join('')}</ul>
 </div>`;
@@ -560,6 +576,8 @@ ${[...SPECIAL, ...QUIZZES].map(q => `- [${q.title}](${SITE}${q.href || `/quizzes
 ## Reference
 - [Airport codes A–Z](${SITE}/airports/): every IATA airport code with scheduled service
 - [Airport codes by country](${SITE}/countries/)
+- [Airport codes by city](${SITE}/cities/): cities with more than one airport, and city codes like LON and NYC
+- [Download the airport codes list (CSV)](${SITE}/airport-codes-list/)
 - Airport pages follow the pattern ${SITE}/airports/{iata-code-lowercase}/ (for example ${SITE}/airports/lhr/)
 
 ## Guides
@@ -854,6 +872,98 @@ ${EMBEDS.map(e => `<h3>${esc(e.title)}</h3><textarea class="embed-code" readonly
   write(path, layout({ path, title: `Embed a Free Airport Codes Quiz on Your Website | ${NAME}`, description: 'Free embeddable airport code quizzes for blogs, travel sites and classrooms. Copy one line of code to add a playable quiz.', body, jsonld: [c.ld] }), { priority: 0.6 });
 }
 
+// ---------- multi-airport cities ----------
+const METROS = [
+  ['London', 'GB', 'LON', 'LHR LGW STN LTN LCY SEN'], ['New York', 'US', 'NYC', 'JFK EWR LGA'], ['Paris', 'FR', 'PAR', 'CDG ORY BVA'],
+  ['Tokyo', 'JP', 'TYO', 'HND NRT'], ['Chicago', 'US', 'CHI', 'ORD MDW'], ['Washington, D.C.', 'US', 'WAS', 'IAD DCA BWI'],
+  ['Milan', 'IT', 'MIL', 'MXP LIN BGY'], ['Rome', 'IT', 'ROM', 'FCO CIA'], ['Stockholm', 'SE', 'STO', 'ARN BMA NYO'],
+  ['Osaka', 'JP', 'OSA', 'KIX ITM UKB'], ['Seoul', 'KR', 'SEL', 'ICN GMP'], ['Buenos Aires', 'AR', 'BUE', 'EZE AEP'],
+  ['São Paulo', 'BR', 'SAO', 'GRU CGH VCP'], ['Rio de Janeiro', 'BR', 'RIO', 'GIG SDU'], ['Moscow', 'RU', 'MOW', 'SVO DME VKO ZIA'],
+  ['Beijing', 'CN', 'BJS', 'PEK PKX'], ['Shanghai', 'CN', '', 'PVG SHA'], ['Toronto', 'CA', 'YTO', 'YYZ YTZ'], ['Montréal', 'CA', 'YMQ', 'YUL YHU'],
+  ['Jakarta', 'ID', 'JKT', 'CGK HLP'], ['Bangkok', 'TH', '', 'BKK DMK'], ['Istanbul', 'TR', '', 'IST SAW'], ['Dubai', 'AE', '', 'DXB DWC'],
+  ['Los Angeles', 'US', '', 'LAX BUR LGB SNA ONT'], ['San Francisco Bay Area', 'US', '', 'SFO OAK SJC'], ['Miami', 'US', '', 'MIA FLL'],
+  ['Dallas–Fort Worth', 'US', '', 'DFW DAL'], ['Houston', 'US', '', 'IAH HOU'], ['Orlando', 'US', '', 'MCO SFB'], ['Phoenix', 'US', '', 'PHX AZA'],
+  ['Seattle', 'US', '', 'SEA PAE'], ['Mexico City', 'MX', '', 'MEX NLU'], ['Kuala Lumpur', 'MY', '', 'KUL SZB'], ['Taipei', 'TW', '', 'TPE TSA'],
+  ['Glasgow', 'GB', '', 'GLA PIK'], ['Belfast', 'GB', '', 'BFS BHD'], ['Venice', 'IT', '', 'VCE TSF'], ['Brussels', 'BE', '', 'BRU CRL'],
+  ['Oslo', 'NO', '', 'OSL TRF'], ['Frankfurt', 'DE', '', 'FRA HHN'], ['Melbourne', 'AU', '', 'MEL AVV'], ['Sydney', 'AU', '', 'SYD WSI'],
+  ['Chengdu', 'CN', '', 'CTU TFU'], ['Mumbai', 'IN', '', 'BOM NMI'], ['Tenerife', 'ES', '', 'TFS TFN'], ['Reykjavík', 'IS', '', 'KEF RKV'],
+  ['Tehran', 'IR', '', 'IKA THR'], ['Johannesburg', 'ZA', '', 'JNB HLA'], ['Nairobi', 'KE', '', 'NBO WIL'], ['Colombo', 'LK', '', 'CMB RML'],
+  ['Medellín', 'CO', '', 'MDE EOH'], ['Sapporo', 'JP', '', 'CTS OKD'],
+].map(([city, cc, metro, codes]) => ({ city, cc, metro, slug: slugify(city), aps: codes.split(' ').map(c => byCode[c]).filter(Boolean) })).filter(m => m.aps.length >= 2);
+const metroOf = {};
+for (const m of METROS) for (const a of m.aps) metroOf[a.iata] = m;
+const cityUrl = m => `/cities/${m.slug}/`;
+const codeList = codes => codes.length > 1 ? codes.slice(0, -1).join(', ') + ' and ' + codes[codes.length - 1] : codes[0];
+
+function cityPages() {
+  for (const m of METROS) {
+    const path = cityUrl(m);
+    const codes = m.aps.map(a => a.iata);
+    const main = m.aps[0];
+    const c = crumbs([['/', 'Home'], ['/cities/', 'City airport codes'], [path, m.city]]);
+    const answer = `${m.city} is served by ${m.aps.length} airports with scheduled flights: ${m.aps.map(a => `${a.iata} (${a.name})`).join(', ')}. ${m.metro ? `The city code ${m.metro} covers all of them, so searching ${m.metro} on airline and booking sites shows flights from every ${m.city} airport at once.` : `The main airport is ${main.iata}.`}`;
+    const faqs = [
+      [`What is the airport code for ${m.city}?`, `${m.city}'s main airport is ${main.name} (${main.iata}). The other airports are ${m.aps.slice(1).map(a => `${a.name} (${a.iata})`).join(', ')}.${m.metro ? ` The code ${m.metro} means "any ${m.city} airport".` : ''}`],
+      [`How many airports does ${m.city} have?`, `${m.city} has ${m.aps.length} airports with scheduled passenger flights: ${codeList(codes)}.`],
+      ...(m.metro ? [[`What does ${m.metro} mean?`, `${m.metro} is a metropolitan area code. It is not a single airport: it groups ${codeList(codes)} so you can search all ${m.city} airports together when booking flights.`]] : []),
+      [`What is the main airport in ${m.city}?`, `${main.name} (${main.iata}) is the main international airport for ${m.city}.`],
+    ];
+    const f = faqBlock(faqs, `${m.city} airport codes FAQ`);
+    const near = airports.filter(b => !metroOf[b.iata] || metroOf[b.iata] !== m).map(b => [b, haversine(main, b)]).sort((x, y) => x[1] - y[1]).slice(0, 8).map(([b]) => b);
+    const rows = m.aps.map(a => `<tr><td><a href="${airportUrl(a)}"><strong>${a.iata}</strong></a></td><td>${esc(a.icao || '')}</td><td>${esc(a.name)}</td><td>${a === main ? 'Main airport' : Math.round(haversine(main, a)).toLocaleString('en-GB') + ' km from ' + main.iata}</td></tr>`).join('');
+    const desc = `${m.city} airport codes: ${codeList(codes)}${m.metro ? `, plus city code ${m.metro}` : ''}. Which airport is which, ICAO codes, distances and a quick quiz.`;
+    const body = `<div class="wrap">${c.html}
+<div class="two-col"><div>
+<h1>${esc(m.city)} airport codes</h1>
+<p class="answer">${esc(answer)}</p>
+<div class="tiles tiles-lg" aria-hidden="true">${(m.metro || main.iata).split('').map((ch, i) => `<span class="tile" style="animation-delay:${i * 90}ms">${ch}</span>`).join('')}</div>
+<div class="table-wrap"><table class="list-table"><thead><tr><th>IATA</th><th>ICAO</th><th>Airport</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table></div>
+${m.aps.filter(a => STORIES[a.iata]).map(a => `<section class="story" style="margin-top:20px"><h2>Why is it ${a.iata}?</h2><p>${esc(STORIES[a.iata])}</p></section>`).join('')}
+</div>
+<aside><div class="aside-box"><h3>Quick quiz: ${esc(m.city)}</h3><p class="muted" style="font-size:.9rem">5 questions on ${esc(m.city)}'s airports and their neighbours.</p></div>
+${quizBlock('city-' + m.slug, `${m.city} airports quiz`, [...m.aps, ...near], { count: 5 })}</aside></div>
+${adSlot()}
+${f.html}
+<section class="section"><h2>Other cities with more than one airport</h2><ul class="chips">${METROS.filter(o => o !== m).map(o => `<li><a href="${cityUrl(o)}">${esc(o.city)} <span class="muted">(${o.aps.length})</span></a></li>`).join('')}</ul></section>
+</div>`;
+    const title = `${m.city} Airport Codes: ${codeList(codes).replace(' and ', ' & ')}${m.metro ? ` (${m.metro})` : ''}`;
+    write(path, layout({ path, title: title.length <= 44 ? `${title} | ${NAME}` : title, description: desc, body, jsonld: [c.ld, f.ld, { '@context': 'https://schema.org', '@type': 'City', name: m.city, containedInPlace: { '@type': 'Country', name: main.countryName }, ...m.aps.length && { containsPlace: m.aps.map(a => ({ '@type': 'Airport', name: a.name, iataCode: a.iata, ...(a.icao ? { icaoCode: a.icao } : {}), url: SITE + airportUrl(a) })) } }] }), { priority: 0.8 });
+  }
+  const path = '/cities/';
+  const c = crumbs([['/', 'Home'], [path, 'City airport codes']]);
+  const body = `<div class="wrap">${c.html}<h1>Airport codes for cities with more than one airport</h1>
+<p class="answer">Many big cities have several airports, each with its own code. London has ${METROS[0].aps.length} (${codeList(METROS[0].aps.map(a => a.iata))}), and some cities also have a city code such as LON, NYC or TYO that covers every airport at once.</p>
+<div class="table-wrap"><table class="list-table"><thead><tr><th>City</th><th>City code</th><th>Airport codes</th></tr></thead><tbody>
+${METROS.map(m => `<tr><td><a href="${cityUrl(m)}">${esc(m.city)}</a></td><td>${m.metro || '–'}</td><td>${m.aps.map(a => `<a href="${airportUrl(a)}">${a.iata}</a>`).join(' · ')}</td></tr>`).join('')}
+</tbody></table></div></div>`;
+  write(path, layout({ path, title: `City Airport Codes: London, New York, Paris, Tokyo & More | ${NAME}`, description: `Airport codes for ${METROS.length} cities with more than one airport, including London (LON), New York (NYC), Paris (PAR) and Tokyo (TYO).`, body, jsonld: [c.ld] }), { priority: 0.8 });
+}
+
+// ---------- downloadable list (linkable data asset) ----------
+function dataPage() {
+  const csvEsc = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
+  const head = ['iata', 'icao', 'airport', 'city', 'region', 'country', 'country_code', 'continent', 'latitude', 'longitude', 'elevation_ft', 'type'];
+  const csv = [head.join(','), ...[...airports].sort((x, y) => x.iata.localeCompare(y.iata)).map(a => [a.iata, a.icao, a.name, a.city, a.region, a.countryName, a.country, a.continent, a.lat, a.lon, a.elev, a.size === 'large' ? 'major' : 'regional'].map(csvEsc).join(','))].join('\n') + '\n';
+  writeFileSync(join(OUT, 'airport-codes.csv'), csv);
+  const path = '/airport-codes-list/';
+  const c = crumbs([['/', 'Home'], ['/airports/', 'Airport codes'], [path, 'Download the list']]);
+  const f = faqBlock([
+    ['Can I download a list of airport codes?', `Yes. Download our free CSV of ${airports.length.toLocaleString('en-GB')} airports with IATA and ICAO codes, names, cities, countries and coordinates. It opens in Excel, Google Sheets and Numbers.`],
+    ['Is the airport code list free to use?', 'Yes. It is based on public-domain OurAirports data. Please link to airportcodesquiz.com if you publish it.'],
+    ['Which airports are included?', 'Every airport with an IATA code and scheduled passenger flights. Small airfields, heliports and closed airports are left out.'],
+  ]);
+  const body = `<div class="wrap narrow prose">${c.html}<h1>Download a list of airport codes (CSV / Excel)</h1>
+<p class="answer">Download a free spreadsheet of all ${airports.length.toLocaleString('en-GB')} airports with scheduled passenger flights, with IATA code, ICAO code, airport name, city, region, country and coordinates. Updated ${TODAY}.</p>
+<p><a class="btn btn-primary btn-lg" href="/airport-codes.csv" download>⬇ Download airport-codes.csv (${Math.round(csv.length / 1024)} KB)</a></p>
+<h2>What's in the file</h2>
+<ul>${head.map(h => `<li><code>${h}</code></li>`).join('')}</ul>
+<h2>Preview</h2>${studyTable([...airports].sort((x, y) => (x.size === y.size ? 0 : x.size === 'large' ? -1 : 1)), 20)}
+<p>Want to learn them? Try the <a href="/quizzes/">airport code quizzes</a> or the <a href="/printable/">printable worksheets</a>.</p>
+${f.html}</div>`;
+  const ds = { '@context': 'https://schema.org', '@type': 'Dataset', name: 'IATA and ICAO airport codes list', description: `CSV list of ${airports.length} airports with scheduled passenger service: IATA and ICAO codes, names, cities, countries and coordinates.`, url: SITE + path, license: 'https://creativecommons.org/publicdomain/zero/1.0/', isAccessibleForFree: true, creator: { '@type': 'Organization', name: NAME, url: SITE + '/' }, dateModified: TODAY, distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: SITE + '/airport-codes.csv' }], isBasedOn: 'https://ourairports.com/data/' };
+  write(path, layout({ path, title: `Airport Codes List: Free Download (CSV/Excel) | ${NAME}`, description: `Free download: list of ${airports.length.toLocaleString('en-GB')} airport codes with IATA, ICAO, airport name, city, country and coordinates. CSV for Excel or Google Sheets.`, body, jsonld: [ds, c.ld, f.ld] }), { priority: 0.8 });
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -875,6 +985,8 @@ statePages();
 printablePages();
 embedPages();
 airportIndex();
+cityPages();
+dataPage();
 airportPages();
 learnPages();
 staticPages();
