@@ -35,6 +35,12 @@
   }
 
   function utcDay() { return new Date().toISOString().slice(0, 10); }
+  var LAUNCH = '2026-12-12';
+  function dailyDate() {
+    var m = /[?&]date=(\d{4}-\d{2}-\d{2})/.exec(location.search);
+    var d = m && m[1];
+    return d && d >= LAUNCH && d <= utcDay() ? d : utcDay();
+  }
 
   function tiles(code, cls) {
     var wrap = el('div', { class: 'tiles ' + (cls || ''), 'aria-label': code.split('').join(' ') });
@@ -56,7 +62,10 @@
     var data = JSON.parse(root.querySelector('script[type="application/json"]').textContent);
     this.root = root;
     this.data = data;
-    this.pool = data.pool.map(function (r) { return { iata: r[0], name: r[1], city: r[2], country: r[3], easy: !!r[4] }; });
+    this.kind = data.kind || 'airport';
+    this.pool = data.pool.map(function (r) { return { iata: r[0], name: r[1], city: r[2], country: r[3], easy: !!r[4], href: r[5] === undefined ? '/airports/' + r[0].toLowerCase() + '/' : r[5] }; });
+    this.date = data.daily ? dailyDate() : null;
+    this.archive = data.daily && this.date !== utcDay();
     this.count = Math.min(data.count || 10, this.pool.length);
     this.mode = data.daily ? 'c2a' : store.get('mode', 'c2a');
     this.stage = el('div', { class: 'quiz-stage', 'aria-live': 'polite' });
@@ -90,14 +99,14 @@
   Quiz.prototype.dailyIntro = function () {
     var self = this;
     this.clear();
-    var today = utcDay();
-    var done = store.get('daily:' + today, null);
+    var today = this.date;
+    var done = store.get((this.archive ? 'dailyArchive:' : 'daily:') + today, null);
     if (done) return this.dailyDone(done);
     var streak = store.get('streak', { n: 0, last: null });
     this.stage.appendChild(el('div', { class: 'quiz-intro' }, [
       tiles('DLY', 'tiles-lg'),
-      el('p', { class: 'quiz-meta', text: 'Daily Challenge for ' + today + ' · ' + this.count + ' codes · same for everyone' + (streak.n ? ' · Streak: ' + streak.n + ' 🔥' : '') }),
-      el('p', { text: 'One attempt per day. Name the airport behind each code, then share your score.' }),
+      el('p', { class: 'quiz-meta', text: (this.archive ? 'Archive challenge for ' : 'Daily Challenge for ') + today + ' · ' + this.count + ' codes · same for everyone' + (streak.n && !this.archive ? ' · Streak: ' + streak.n + ' 🔥' : '') }),
+      el('p', { text: this.archive ? 'Playing a past challenge. It will not affect your streak.' : 'One attempt per day. Name the airport behind each code, then share your score.' }),
       el('button', { type: 'button', class: 'btn btn-primary btn-lg', text: 'Start today\'s challenge ✈', onclick: function () { self.start(); } })
     ]));
   };
@@ -105,7 +114,7 @@
   Quiz.prototype.start = function () {
     var rnd;
     if (this.data.daily) {
-      var seed = parseInt(utcDay().replace(/-/g, ''), 10);
+      var seed = parseInt(this.date.replace(/-/g, ''), 10);
       rnd = mulberry32(seed * 2654435761 % 4294967296);
     } else rnd = Math.random;
     this.rnd = rnd;
@@ -153,16 +162,16 @@
     card.appendChild(this.header());
 
     if (mode === 'c2a') {
-      card.appendChild(el('p', { class: 'prompt', text: 'Which airport has this code?' }));
+      card.appendChild(el('p', { class: 'prompt', text: this.kind === 'airline' ? 'Which airline has this code?' : 'Which airport has this code?' }));
       card.appendChild(tiles(q.iata, 'tiles-lg'));
     } else {
       card.appendChild(el('p', { class: 'prompt', text: 'What is the code for…' }));
-      card.appendChild(el('p', { class: 'airport-q' }, [el('strong', { text: q.name }), el('span', { text: q.city + ', ' + q.country })]));
+      card.appendChild(el('p', { class: 'airport-q' }, this.kind === 'airline' ? [el('strong', { text: q.city }), el('span', { text: q.country })] : [el('strong', { text: q.name }), el('span', { text: q.city + ', ' + q.country })]));
     }
 
     if (mode === 'type') {
-      var input = el('input', { type: 'text', maxlength: '3', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', class: 'code-input', 'aria-label': 'Three-letter airport code', placeholder: '???' });
-      var form = el('form', { class: 'type-form', onsubmit: function (e) { e.preventDefault(); if (input.value.trim().length === 3) self.answer(input.value.trim().toUpperCase() === q.iata, q, input.value.trim().toUpperCase(), form); } }, [
+      var input = el('input', { type: 'text', maxlength: String(q.iata.length), autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', class: 'code-input', 'aria-label': 'Code', placeholder: q.iata.replace(/./g, '?') });
+      var form = el('form', { class: 'type-form', onsubmit: function (e) { e.preventDefault(); if (input.value.trim().length === q.iata.length) self.answer(input.value.trim().toUpperCase() === q.iata, q, input.value.trim().toUpperCase(), form); } }, [
         input,
         el('button', { type: 'submit', class: 'btn btn-primary', text: 'Check' }),
         el('button', { type: 'button', class: 'btn btn-ghost', text: 'Skip', onclick: function () { self.answer(false, q, '—', form); } })
@@ -205,8 +214,8 @@
     });
     var fb = el('div', { class: 'feedback ' + (ok ? 'ok' : 'bad') }, [
       el('strong', { text: ok ? '✓ Correct! +' + pts : '✗ Not quite' }),
-      el('span', { text: ' ' + q.iata + ' is ' + q.name + ', ' + q.city + '.' }),
-      el('a', { href: '/airports/' + q.iata.toLowerCase() + '/', target: '_blank', rel: 'noopener', text: 'Why ' + q.iata + '?' })
+      el('span', { text: ' ' + q.iata + ' is ' + (self.kind === 'airline' ? q.city + ' (' + q.country + ').' : q.name + ', ' + q.city + '.') }),
+      q.href ? el('a', { href: q.href, target: '_blank', rel: 'noopener', text: 'Why ' + q.iata + '?' }) : null
     ]);
     var next = el('button', { type: 'button', class: 'btn btn-primary next', text: this.i + 1 < this.count ? 'Next →' : 'See results', onclick: function () { self.next(); } });
     var card = this.stage.querySelector('.quiz-card');
@@ -231,8 +240,8 @@
 
   Quiz.prototype.shareText = function () {
     var grid = this.results.map(function (r) { return r.ok ? '🟩' : '🟥'; }).join('');
-    var title = this.data.daily ? 'Airport Codes Quiz Daily ' + utcDay() : this.data.title;
-    return title + '\n' + grid + ' ' + this.correct + '/' + this.count + ' · ' + this.score + ' pts\n' + location.origin + location.pathname;
+    var title = this.data.daily ? 'Airport Codes Quiz Daily ' + this.date : this.data.title;
+    return title + '\n' + grid + ' ' + this.correct + '/' + this.count + ' · ' + this.score + ' pts\n' + location.origin + location.pathname + (this.archive ? '?date=' + this.date : '');
   };
 
   Quiz.prototype.share = function (btn) {
@@ -251,7 +260,9 @@
     stats.played++; stats.correct += this.correct; stats.answered += this.count;
     store.set('stats', stats);
 
-    if (this.data.daily) {
+    if (this.data.daily && this.archive) {
+      store.set('dailyArchive:' + this.date, { correct: this.correct, count: this.count, score: this.score, grid: this.results.map(function (r) { return r.ok ? 1 : 0; }) });
+    } else if (this.data.daily) {
       var today = utcDay();
       var result = { correct: this.correct, count: this.count, score: this.score, grid: this.results.map(function (r) { return r.ok ? 1 : 0; }) };
       store.set('daily:' + today, result);
@@ -285,14 +296,14 @@
     if (missed.length) {
       var list = el('ul', { class: 'missed' });
       missed.forEach(function (m) {
-        list.appendChild(el('li', {}, [
-          el('a', { href: '/airports/' + m.q.iata.toLowerCase() + '/' }, [el('span', { class: 'code-chip', text: m.q.iata }), ' ' + m.q.name + ', ' + m.q.city])
-        ]));
+        var label = [el('span', { class: 'code-chip', text: m.q.iata }), ' ' + (self.kind === 'airline' ? m.q.city + ' (' + m.q.country + ')' : m.q.name + ', ' + m.q.city)];
+        list.appendChild(el('li', {}, [m.q.href ? el('a', { href: m.q.href }, label) : el('span', {}, label)]));
       });
       box.appendChild(el('h4', { text: 'Codes to review' }));
       box.appendChild(list);
     }
     this.stage.appendChild(box);
+    if (this.data.daily && !this.archive) this.stage.appendChild(leaderboardBox(this.date, { score: this.score, correct: this.correct }));
   };
 
   Quiz.prototype.dailyDone = function (d) {
@@ -309,10 +320,54 @@
       el('p', { class: 'big-score', text: d.correct + ' / ' + d.count }),
       el('p', { text: d.score + ' points · streak ' + s.n + ' 🔥' }),
       el('div', { class: 'grid-emoji', text: this.results.map(function (x) { return x.ok ? '🟩' : '🟥'; }).join('') }),
-      el('p', { class: 'muted', text: 'Next challenge in ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm. Keep practising with the quizzes below.' }),
-      el('div', { class: 'actions' }, [shareBtn, el('a', { class: 'btn btn-ghost', href: '/quizzes/', text: 'More quizzes' })])
+      el('p', { class: 'muted', text: this.archive ? 'You have played this past challenge.' : 'Next challenge in ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm. Keep practising with the quizzes below.' }),
+      el('div', { class: 'actions' }, [shareBtn, el('a', { class: 'btn btn-ghost', href: '/daily/archive/', text: 'Past challenges' })])
     ]));
+    if (!this.archive) this.stage.appendChild(leaderboardBox(this.date, { score: d.score, correct: d.correct }));
   };
+
+
+  // ---------- Daily leaderboard (Cloudflare Pages Function at /api/leaderboard) ----------
+  function renderBoard(box, date) {
+    box.innerHTML = '';
+    box.appendChild(el('h4', { text: 'Today\'s leaderboard' }));
+    var list = el('ol', { class: 'board-list' }, [el('li', { class: 'muted', text: 'Loading…' })]);
+    box.appendChild(list);
+    fetch('/api/leaderboard?date=' + date).then(function (r) { return r.ok ? r.json() : { top: [] }; }).then(function (d) {
+      list.innerHTML = '';
+      if (!d.top || !d.top.length) { list.appendChild(el('li', { class: 'muted', text: 'No scores yet. Be the first!' })); return; }
+      d.top.forEach(function (e) {
+        list.appendChild(el('li', {}, [el('strong', { text: e.name }), el('span', { text: e.correct + '/10 · ' + e.score + ' pts' })]));
+      });
+    }).catch(function () { list.innerHTML = ''; list.appendChild(el('li', { class: 'muted', text: 'Leaderboard unavailable right now.' })); });
+  }
+
+  function leaderboardBox(date, mine) {
+    var box = el('div', { class: 'leaderboard' });
+    var wrap = el('div');
+    if (mine && !store.get('lbSent:' + date, false)) {
+      var input = el('input', { type: 'text', maxlength: '16', placeholder: 'Your name', 'aria-label': 'Name for the leaderboard', class: 'name-input', value: store.get('lbName', '') });
+      var msg = el('p', { class: 'muted' });
+      var form = el('form', { class: 'lb-form', onsubmit: function (e) {
+        e.preventDefault();
+        var name = input.value.trim();
+        if (!/^[A-Za-z0-9 _.-]{2,16}$/.test(name)) { msg.textContent = 'Use 2–16 letters, numbers, spaces, dots or dashes.'; return; }
+        store.set('lbName', name);
+        fetch('/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: date, name: name, score: mine.score, correct: mine.correct }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (res.ok) { store.set('lbSent:' + date, true); form.remove(); renderBoard(wrap, date); }
+            else msg.textContent = (res.j && res.j.error) || 'Could not save your score.';
+          }).catch(function () { msg.textContent = 'Could not save your score.'; });
+      } }, [input, el('button', { type: 'submit', class: 'btn btn-primary', text: 'Add my score' })]);
+      box.appendChild(el('p', { text: 'Add your score to today\'s leaderboard:' }));
+      box.appendChild(form);
+      box.appendChild(msg);
+    }
+    box.appendChild(wrap);
+    renderBoard(wrap, date);
+    return box;
+  }
 
   document.addEventListener('keydown', function (e) {
     if (e.target && /input|textarea/i.test(e.target.tagName)) return;
@@ -324,6 +379,22 @@
   });
 
   document.querySelectorAll('[data-quiz]').forEach(function (n) { new Quiz(n); });
+
+  // Daily archive list
+  var arch = document.querySelector('[data-archive]');
+  if (arch) {
+    var d = new Date(utcDay() + 'T00:00:00Z');
+    for (var k = 0; k < 60; k++) {
+      var iso = d.toISOString().slice(0, 10);
+      if (iso < LAUNCH) break;
+      var res = store.get((k === 0 ? 'daily:' : 'dailyArchive:') + iso, null);
+      arch.appendChild(el('li', {}, [
+        el('a', { href: k === 0 ? '/daily/' : '/daily/?date=' + iso, text: (k === 0 ? 'Today · ' : '') + iso }),
+        el('span', { class: 'muted', text: res ? ' · ' + res.correct + '/10, ' + res.score + ' pts' : ' · not played' })
+      ]));
+      d = new Date(d.getTime() - 864e5);
+    }
+  }
 
   // Mobile nav toggle
   var t = document.querySelector('.nav-toggle');

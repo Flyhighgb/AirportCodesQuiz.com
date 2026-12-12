@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EASY, STORIES, FAQS, WELL_KNOWN } from '../src/editorial.mjs';
+import { EASY, STORIES, FAQS, WELL_KNOWN, AIRLINES } from '../src/editorial.mjs';
 import { ARTICLES } from '../src/learn.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,7 +72,7 @@ const NAV = [
   ['/learn/', 'Learn'],
 ];
 
-function layout({ path, title, description, body, jsonld = [], ogType = 'website', noindex = false }) {
+function layout({ path, title, description, body, jsonld = [], ogType = 'website', noindex = false, scripts = [] }) {
   const url = SITE + path;
   const nav = NAV.map(([href, label]) => `<a href="${href}"${path.startsWith(href) ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   const ld = [
@@ -118,13 +118,14 @@ ${body}
 <div class="foot-grid">
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
-<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/tricky/">Tricky codes</a></li><li><a href="/quizzes/">All quizzes</a></li></ul></div>
-<div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/learn/">Learn</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li></ul></div>
+<div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
 <p class="foot-note">© ${new Date().getFullYear()} ${NAME}. Airport data from <a href="https://ourairports.com/data/" rel="nofollow">OurAirports</a> (public domain). Not affiliated with IATA or ICAO.</p>
 </div></footer>
 <script src="/quiz.js" defer></script>
+${scripts.map(s => `<script src="${s}" defer></script>`).join('')}
 </body>
 </html>`;
 }
@@ -142,8 +143,8 @@ function faqBlock(faqs, heading = 'Frequently asked questions') {
 }
 
 // ---------- quizzes ----------
-function quizBlock(id, title, pool, { count = 10, daily = false } = {}) {
-  const data = { id, title, count, daily, pool: pool.map(a => daily && easySet.has(a.iata) ? [a.iata, a.name, a.city, a.countryName, 1] : [a.iata, a.name, a.city, a.countryName]) };
+function quizBlock(id, title, pool, { count = 10, daily = false, kind = 'airport', rows = null } = {}) {
+  const data = { id, title, count, daily, kind, pool: rows || pool.map(a => daily && easySet.has(a.iata) ? [a.iata, a.name, a.city, a.countryName, 1] : [a.iata, a.name, a.city, a.countryName]) };
   return `<div class="quiz" data-quiz><script type="application/json">${jsonScript(data)}</script>
 <noscript><p>This quiz needs JavaScript. You can still study the codes in the list below.</p></noscript></div>`;
 }
@@ -224,7 +225,7 @@ ${f.html}
 }
 
 function quizCard(q) {
-  return `<a class="card" href="/quizzes/${q.slug}/"><span class="emoji" aria-hidden="true">${q.emoji}</span><h3>${esc(q.title.replace(/:.*/, ''))}</h3><p>${esc(q.blurb)}</p><span class="badge ${q.badge}">${q.badge === 'region' ? 'Region' : q.badge}</span></a>`;
+  return `<a class="card" href="${q.href || `/quizzes/${q.slug}/`}"><span class="emoji" aria-hidden="true">${q.emoji}</span><h3>${esc(q.title.replace(/:.*/, ''))}</h3><p>${esc(q.blurb)}</p><span class="badge ${q.badge}">${q.badge === 'region' ? 'Region' : q.badge}</span></a>`;
 }
 
 function homePage() {
@@ -248,11 +249,11 @@ function homePage() {
 <div class="stat-row">
 <div class="stat"><strong>${airports.length.toLocaleString('en-GB')}</strong><span>airport codes</span></div>
 <div class="stat"><strong>${new Set(airports.map(a => a.country)).size}</strong><span>countries</span></div>
-<div class="stat"><strong>${QUIZZES.length}</strong><span>quizzes</span></div>
+<div class="stat"><strong>${QUIZZES.length + SPECIAL.length - 1 + bigStates.length}</strong><span>quizzes</span></div>
 <div class="stat"><strong>1</strong><span>new challenge every day</span></div>
 </div>
 <section class="section"><h2>Pick your quiz</h2><p>By difficulty, by region, or the codes that make no sense at all.</p>
-<div class="cards">${QUIZZES.map(quizCard).join('')}</div></section>
+<div class="cards">${[...SPECIAL, ...QUIZZES].map(quizCard).join('')}</div></section>
 ${adSlot()}
 <section class="section"><h2>Codes with a story</h2><p>Why is Chicago ORD and Orlando MCO? Tap a code to find out.</p><ul class="chips">${storyChips}</ul></section>
 <section class="section"><h2>Learn the codes</h2><div class="cards">${ARTICLES.map(a => `<a class="card" href="/learn/${a.slug}/"><h3>${esc(a.h1)}</h3><p>${esc(a.description.slice(0, 120))}…</p></a>`).join('')}</div></section>
@@ -281,6 +282,7 @@ function dailyPage() {
 </div></div></section>
 ${adSlot()}
 <div class="wrap">
+<p style="margin-top:20px"><a href="/daily/archive/">Missed a day? Play past challenges →</a></p>
 <section class="section"><h2>Warm up first</h2><div class="cards">${QUIZZES.slice(0, 4).map(quizCard).join('')}</div></section>
 ${f.html}</div>`;
   const app = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Daily Airport Codes Challenge', applicationCategory: 'GameApplication', operatingSystem: 'Any', url: SITE + path, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } };
@@ -294,13 +296,16 @@ function quizzesHub() {
   const body = `<div class="wrap">${c.html}
 <h1>Airport codes quizzes</h1>
 <p class="lede">Every quiz is free, has three game modes and draws 10 random questions, so no two rounds are the same.</p>
+<h2>Game modes</h2><div class="cards">${SPECIAL.map(quizCard).join('')}</div>
 <h2>By difficulty</h2><div class="cards">${QUIZZES.filter(q => !q.continent && q.slug !== 'world').map(quizCard).join('')}</div>
 <h2>By region</h2><div class="cards">${QUIZZES.filter(q => q.continent || q.slug === 'world').map(quizCard).join('')}</div>
 ${adSlot()}
 <h2>By country</h2><p>Every country page has its own quiz and a full list of codes.</p>
 <ul class="chips">${bigCountries.map(([cc, n]) => `<li><a href="/countries/${countrySlug[cc]}/">${esc(byCountry[cc][0].countryName)} <span class="muted">(${n})</span></a></li>`).join('')}</ul>
 <p><a href="/countries/">See all countries →</a></p>
-<h2>Daily Challenge</h2><p>Ten codes, once a day, the same for everyone. <a href="/daily/">Play today's challenge</a>.</p>
+<h2 id="states">By US state</h2>${stateChips()}
+<h2>Daily Challenge</h2><p>Ten codes, once a day, the same for everyone. <a href="/daily/">Play today's challenge</a> or catch up on <a href="/daily/archive/">past challenges</a>.</p>
+<h2>Printable and embeddable</h2><p><a href="/printable/">Printable quiz sheets</a> with answer keys, and quizzes you can <a href="/embed-quiz/">embed on your own site</a>.</p>
 </div>`;
   write(path, layout({ path, title: `Airport Codes Quizzes: By Region, Country & Difficulty | ${NAME}`, description: 'Free airport code quizzes by difficulty, region and country, plus a Daily Challenge. Multiple choice or typed answers.', body, jsonld: [c.ld] }), { priority: 0.9 });
 }
@@ -333,7 +338,8 @@ ${adSlot()}<div class="wrap">` : `<div class="wrap">${c.html}<h1>${esc(name)} ai
 <section class="section"><h2>All airport codes in ${esc(name)}</h2>
 <p class="answer">${esc(name)} has ${plural(aps.length, 'airport')} with scheduled flights and an IATA code. The busiest-type airports are ${esc(top)}.</p>
 ${studyTable(sorted, 1000)}</section>
-${regions.length > 1 && regions.length < 60 ? `<p class="muted">Regions covered: ${esc(regions.sort().join(', '))}.</p>` : ''}
+${cc === 'US' ? `<section class="section" id="states"><h2>US airport codes by state</h2><p>Every state with five or more airports has its own quiz.</p>${stateChips()}</section>` : ''}
+${regions.length > 1 && regions.length < 60 && cc !== 'US' ? `<p class="muted">Regions covered: ${esc(regions.sort().join(', '))}.</p>` : ''}
 ${f.html}
 <p><a href="/quizzes/${CONTINENTS[aps[0].continent]?.slug || 'world'}/">Try the ${CONTINENTS[aps[0].continent]?.name || 'World'} airport codes quiz →</a></p>
 </div>`;
@@ -358,6 +364,7 @@ function airportPages() {
     const near = airports.filter(b => b !== a).map(b => [b, haversine(a, b)]).sort((x, y) => x[1] - y[1]).slice(0, 8);
     const sameCity = near.filter(([b, d]) => d < 80 && b.city === a.city).map(([b]) => b);
     const story = STORIES[a.iata];
+    const ins = insights(a);
     const cont = CONTINENTS[a.continent];
     const c = crumbs([['/', 'Home'], ['/airports/', 'Airport codes'], [`/countries/${countrySlug[a.country]}/`, a.countryName], [path, a.iata]]);
     const answer = `${a.iata} is the IATA airport code for ${a.name} in ${place(a)}.${a.icao ? ` Its ICAO code is ${a.icao}.` : ''}`;
@@ -394,7 +401,10 @@ ${a.region ? `<tr><th>Region</th><td>${esc(a.region)}</td></tr>` : ''}
 ${a.elev !== null ? `<tr><th>Elevation</th><td>${a.elev.toLocaleString('en-GB')} ft (${Math.round(a.elev * 0.3048).toLocaleString('en-GB')} m)</td></tr>` : ''}
 <tr><th>Airport type</th><td>${a.size === 'large' ? 'Major international airport' : 'Regional airport'} with scheduled passenger flights</td></tr>
 </table>
+<section class="insights" style="margin-top:24px"><h2>Decoding ${a.iata}</h2><p class="breakdown">${ins.breakdown}</p>
+${ins.facts.length ? `<ul class="fact-list">${ins.facts.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</section>
 ${story ? `<section class="story" style="margin-top:24px"><h2>Why is it ${a.iata}?</h2><p>${esc(story)}</p></section>` : ''}
+${ins.confused.length ? `<section style="margin-top:24px"><h2>Don't confuse ${a.iata} with…</h2><p class="muted">These codes are just one letter different.</p><ul class="chips">${ins.confused.map(b => `<li>${chip(b)}</li>`).join('')}</ul></section>` : ''}
 </div>
 <aside>
 <div class="aside-box"><h3>Quick quiz: ${esc(a.city)} area</h3><p class="muted" style="font-size:.9rem">5 questions on ${a.iata} and its neighbours.</p></div>
@@ -540,7 +550,9 @@ Sitemap: ${SITE}/sitemap.xml
 
 ## Quizzes
 - [Daily Challenge](${SITE}/daily/): 10 airport codes per day, the same for everyone
-${QUIZZES.map(q => `- [${q.title}](${SITE}/quizzes/${q.slug}/): ${q.blurb}`).join('\n')}
+${[...SPECIAL, ...QUIZZES].map(q => `- [${q.title}](${SITE}${q.href || `/quizzes/${q.slug}/`}): ${q.blurb}`).join('\n')}
+- [Printable quizzes](${SITE}/printable/): worksheets with answer keys
+- [Embed a quiz](${SITE}/embed-quiz/): free iframe quizzes for other websites
 
 ## Reference
 - [Airport codes A–Z](${SITE}/airports/): every IATA airport code with scheduled service
@@ -559,18 +571,306 @@ Airport data from OurAirports (public domain), with editorial notes by ${NAME}. 
   if (ADSENSE_CLIENT) writeFileSync(join(OUT, 'ads.txt'), `google.com, ${ADSENSE_CLIENT.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
 }
 
+// ---------- airport insights (unique, data-driven content per airport) ----------
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const GENERIC = /\b(INTERNATIONAL|AIRPORT|REGIONAL|MUNICIPAL|COUNTY|FIELD|AIRFIELD|AEROPORT|AEROPUERTO|AEROPORTO|FLUGHAFEN|INTL)\b/g;
+function matchLetters(text, code) {
+  // find code letters in order inside text, preferring the first letter at a word start
+  const t = norm(text);
+  const starts = [];
+  for (let i = 0; i < t.length; i++) if (t[i] === code[0] && (i === 0 || !/[A-Z]/.test(t[i - 1]))) starts.push(i);
+  for (const s of starts) {
+    const idx = [s]; let j = s + 1;
+    for (let k = 1; k < code.length; k++) { while (j < t.length && t[j] !== code[k]) j++; if (j >= t.length) break; idx.push(j++); }
+    if (idx.length === code.length) return idx;
+  }
+  return null;
+}
+const markText = (text, idx) => [...text].map((ch, i) => idx.includes(i) ? `<mark>${esc(ch)}</mark>` : esc(ch)).join('');
+function codeBreakdown(a) {
+  const code = a.iata;
+  const city = a.city || '';
+  const plainName = a.name.replace(/\s+/g, ' ');
+  const cityLetters = norm(city).replace(/[^A-Z]/g, '');
+  if (cityLetters.startsWith(code)) return `<strong>${code}</strong> is simply the first three letters of <span class="mk">${markText(city, matchLetters(city, code))}</span>. One of the easy ones to remember.`;
+  if (a.country === 'CA' && code[0] === 'Y') {
+    const rest = code.slice(1);
+    const m = matchLetters(city, rest) || null;
+    return `Like almost every major Canadian airport, ${code} starts with <strong>Y</strong>, a legacy of Canada's old radio and weather-station identifiers.${m ? ` The other two letters, ${rest}, appear in <span class="mk">${markText(city, m)}</span>.` : ` The other two letters, ${rest}, come from an old station identifier rather than the city name.`} <a href="/learn/why-canadian-airport-codes-start-with-y/">Why Canadian codes start with Y</a>.`;
+  }
+  if (code[2] === 'X' && cityLetters.startsWith(code.slice(0, 2))) return `${code} takes the first two letters of <span class="mk">${markText(city, matchLetters(city, code.slice(0, 2)))}</span> and adds an <strong>X</strong> as a filler, a common trick when early two-letter weather-station codes were extended to three letters.`;
+  const mc = matchLetters(city, code);
+  if (mc) return `The letters of <strong>${code}</strong> appear in order in the city name: <span class="mk">${markText(city, mc)}</span>.`;
+  const nameCore = plainName.replace(new RegExp(GENERIC.source, 'gi'), m => m); // keep text, but match on core words first
+  const coreIdx = (() => { const t = norm(plainName).replace(GENERIC, s => s.toLowerCase()); return matchLetters(t, code); })();
+  if (coreIdx) return `The letters of <strong>${code}</strong> come from the airport's name: <span class="mk">${markText(nameCore, coreIdx)}</span>.`;
+  if (a.region) { const mr = matchLetters(a.region, code); if (mr) return `The letters of <strong>${code}</strong> appear in the region name: <span class="mk">${markText(a.region, mr)}</span>.`; }
+  return STORIES[code] ? `${code} doesn't spell out ${esc(city)}. Read the story below.` : `${code} is not an obvious abbreviation of ${esc(city)}. Codes like this usually come from an older airport or place name, or were the best combination still free when the code was assigned. <a href="/learn/how-airport-codes-are-assigned/">How codes are assigned</a>.`;
+}
+const theC = n => /^(United |Netherlands|Philippines|Bahamas|Maldives|Gambia|Czech|Dominican|Central African|Democratic|Republic|Marshall|Solomon|Cayman|Faroe|Falkland|Cook |Virgin|British |Northern Mariana|Comoros|Seychelles|Turks)/.test(n) ? 'the ' + n : n;
+const elevSorted = airports.filter(a => a.elev !== null).map(a => a.elev).sort((x, y) => x - y);
+function insights(a) {
+  const peers = byCountry[a.country];
+  const facts = [];
+  if (peers.length >= 3) {
+    const ext = (fn, cmp) => peers.reduce((b, p) => (cmp(fn(p), fn(b)) ? p : b));
+    const checks = [
+      ['northernmost', ext(p => p.lat, (x, y) => x > y)], ['southernmost', ext(p => p.lat, (x, y) => x < y)],
+      ['easternmost', ext(p => p.lon, (x, y) => x > y)], ['westernmost', ext(p => p.lon, (x, y) => x < y)],
+    ];
+    const withElev = peers.filter(p => p.elev !== null);
+    if (withElev.length >= 3) {
+      checks.push(['highest', withElev.reduce((b, p) => p.elev > b.elev ? p : b)]);
+      checks.push(['lowest', withElev.reduce((b, p) => p.elev < b.elev ? p : b)]);
+    }
+    const mine = checks.filter(([, p]) => p === a).map(([w]) => w);
+    if (mine.length) facts.push(`${a.iata} is the <strong>${mine.join(' and ')}</strong> airport with scheduled flights in ${esc(theC(a.countryName))}.`);
+  }
+  if (a.elev !== null) {
+    const below = elevSorted.filter(e => e < a.elev).length;
+    const pct = Math.min(99, Math.max(1, Math.round(below / elevSorted.length * 100)));
+    if (a.elev < 0) facts.push(`At ${a.elev} ft, ${a.iata} sits <strong>below sea level</strong>, which only a handful of airports do.`);
+    else if (pct >= 90) facts.push(`At ${a.elev.toLocaleString('en-GB')} ft, ${a.iata} is higher than <strong>${pct}%</strong> of the world's airports with scheduled flights.`);
+    else if (pct <= 10) facts.push(`At ${a.elev.toLocaleString('en-GB')} ft, ${a.iata} is lower than <strong>${100 - pct}%</strong> of the world's airports with scheduled flights.`);
+  }
+  if (a.size === 'medium') {
+    const big = large.filter(b => b !== a).map(b => [b, haversine(a, b)]).sort((x, y) => x[1] - y[1])[0];
+    if (big) facts.push(`The nearest major international airport is <a href="${airportUrl(big[0])}">${big[0].iata}</a> (${esc(big[0].name)}), about ${Math.round(big[1]).toLocaleString('en-GB')} km away.`);
+  }
+  const rank = [...peers].sort((x, y) => (x.size === y.size ? 0 : x.size === 'large' ? -1 : 1));
+  const cLink = `<a href="/countries/${countrySlug[a.country]}/">${esc(theC(a.countryName))}</a>`;
+  if (peers.length === 1) facts.push(`${a.iata} is the only airport with scheduled flights and an IATA code in ${cLink}.`);
+  else facts.push(`${a.iata} is one of ${plural(peers.length, 'airport')} with scheduled flights in ${cLink}${a.country === 'US' && a.region && usStates[a.region] ? `, and one of ${plural(usStates[a.region].length, 'airport')} in <a href="${stateUrl(a.region)}">${esc(a.region)}</a>` : ''}.`);
+  void rank;
+  // one-letter-off codes
+  const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const confused = [];
+  for (let i = 0; i < 3; i++) for (const ch of L) {
+    if (ch === a.iata[i]) continue;
+    const c = a.iata.slice(0, i) + ch + a.iata.slice(i + 1);
+    if (byCode[c]) confused.push(byCode[c]);
+  }
+  confused.sort((x, y) => (x.size === y.size ? 0 : x.size === 'large' ? -1 : 1));
+  return { breakdown: codeBreakdown(a), facts, confused: confused.slice(0, 6) };
+}
+
+// ---------- US states ----------
+const usStates = {};
+for (const a of airports) if (a.country === 'US' && a.region) (usStates[a.region] ||= []).push(a);
+const stateUrl = r => `/countries/united-states/${slugify(r)}/`;
+const bigStates = Object.entries(usStates).filter(([, l]) => l.length >= 5).sort((x, y) => x[0].localeCompare(y[0]));
+function statePages() {
+  for (const [st, aps] of bigStates) {
+    const path = stateUrl(st);
+    const sorted = [...aps].sort((x, y) => (x.size === y.size ? x.city.localeCompare(y.city) : x.size === 'large' ? -1 : 1));
+    const top = sorted.slice(0, 3).map(a => `${a.iata} (${a.city})`).join(', ');
+    const c = crumbs([['/', 'Home'], ['/countries/', 'Countries'], ['/countries/united-states/', 'United States'], [path, st]]);
+    const desc = `All ${plural(aps.length, 'airport code')} in ${st}, plus a free ${st} airport codes quiz. Main airports: ${top}.`;
+    const f = faqBlock([
+      [`How many airports with scheduled flights are there in ${st}?`, `We list ${plural(aps.length, 'airport')} in ${st} with scheduled passenger service and an IATA code.`],
+      [`What are the main airport codes in ${st}?`, `The main airports in ${st} include ${sorted.slice(0, 5).map(a => `${a.iata} (${a.name})`).join(', ')}.`],
+    ], `${st} airport codes FAQ`);
+    const others = bigStates.filter(([s]) => s !== st);
+    const body = `
+<section class="hero"><div class="wrap">${c.html.replace('class="crumbs"', 'class="crumbs" style="color:#9fb0e0"')}<div class="hero-grid">
+<div><span class="eyebrow">US state quiz</span><h1>${esc(st)} airport codes quiz</h1><p class="lede">${esc(desc)}</p></div>
+<div>${quizBlock('state-' + slugify(st), `${st} Airport Codes Quiz`, aps, { count: Math.min(10, aps.length) })}</div></div></div></section>
+${adSlot()}<div class="wrap">
+<section class="section"><h2>All airport codes in ${esc(st)}</h2>
+<p class="answer">${esc(st)} has ${plural(aps.length, 'airport')} with scheduled flights and an IATA code. The main ones are ${esc(top)}.</p>
+${studyTable(sorted, 1000)}</section>
+${f.html}
+<section class="section"><h2>More US state quizzes</h2><ul class="chips">${others.map(([s, l]) => `<li><a href="${stateUrl(s)}">${esc(s)} <span class="muted">(${l.length})</span></a></li>`).join('')}</ul>
+<p><a href="/countries/united-states/">All ${byCountry.US.length} US airport codes →</a></p></section>
+</div>`;
+    write(path, layout({ path, title: `${st} Airport Codes Quiz: All ${aps.length} Airports | ${NAME}`, description: desc, body, jsonld: [c.ld, f.ld, quizLd(`${st} Airport Codes Quiz`, desc, path, sorted, 'Intermediate')] }), { priority: 0.7 });
+  }
+}
+const stateChips = () => `<ul class="chips">${bigStates.map(([s, l]) => `<li><a href="${stateUrl(s)}">${esc(s)} <span class="muted">(${l.length})</span></a></li>`).join('')}</ul>`;
+
+// ---------- special quizzes ----------
+const icaoPool = large.filter(a => a.icao && /^[A-Z]{4}$/.test(a.icao));
+const icaoRows = icaoPool.map(a => [a.icao, a.name, a.city, a.countryName, 0, airportUrl(a)]);
+const airlineRows = AIRLINES.map(([code, airline, country]) => [code, country, airline, country, 0, '']);
+const mapPool = [...new Set([...EASY, ...WELL_KNOWN])].map(c => byCode[c]).filter(Boolean);
+const SPECIAL = [
+  { slug: 'map', href: '/quizzes/map/', title: 'Airport Map Quiz', badge: 'medium', emoji: '🗺️', blurb: 'See a code, click where it is on the world map. Closer = more points.' },
+  { slug: 'airline-codes', href: '/quizzes/airline-codes/', title: 'Airline Codes Quiz', badge: 'medium', emoji: '🛩️', blurb: `BA, LH, EK, QF… ${AIRLINES.length} two-letter airline codes.` },
+  { slug: 'icao-codes', href: '/quizzes/icao-codes/', title: 'ICAO Airport Codes Quiz', badge: 'hard', emoji: '📡', blurb: 'The four-letter codes pilots use: EGLL, KJFK, RJTT…' },
+  { slug: 'us-states', href: '/countries/united-states/#states', title: 'US State Quizzes', badge: 'region', emoji: '🇺🇸', blurb: `${bigStates.length} state-by-state quizzes, from Alaska to Wyoming.` },
+];
+
+function specialHero(c, eyebrow, h1, lede, right) {
+  return `<section class="hero"><div class="wrap">${c.html.replace('class="crumbs"', 'class="crumbs" style="color:#9fb0e0"')}<div class="hero-grid">
+<div><span class="eyebrow">${eyebrow}</span><h1>${h1}</h1>${lede}</div><div>${right}</div></div></div></section>`;
+}
+
+function icaoPage() {
+  const path = '/quizzes/icao-codes/';
+  const title = 'ICAO Airport Codes Quiz';
+  const c = crumbs([['/', 'Home'], ['/quizzes/', 'Quizzes'], [path, title]]);
+  const desc = `Free ICAO airport codes quiz with ${icaoPool.length} major airports. Match four-letter ICAO codes like EGLL and KJFK to their airports.`;
+  const f = faqBlock([
+    ['What is an ICAO airport code?', 'An ICAO code is a four-letter identifier assigned by the International Civil Aviation Organization. Pilots and air traffic control use it, while passengers usually see the three-letter IATA code.'],
+    ['Why do US ICAO codes start with K?', 'In the contiguous United States, most ICAO codes are the IATA code with a K in front, so JFK becomes KJFK. Alaska and Hawaii use PA and PH prefixes instead.'],
+    ['What does the first letter of an ICAO code mean?', 'The first letter shows the region: E is northern Europe, L southern Europe, K the contiguous US, C Canada, R the western Pacific (Japan, Korea, Philippines), Z China and Y Australia.'],
+  ]);
+  const prefixes = [['K', 'Contiguous United States'], ['C', 'Canada'], ['E', 'Northern Europe (EG = UK, ED = Germany)'], ['L', 'Southern Europe (LF = France, LE = Spain, LI = Italy)'], ['R', 'Japan, Korea, Taiwan, Philippines'], ['Z', 'China'], ['V', 'South and Southeast Asia (VA/VI/VO = India)'], ['O', 'Middle East and Pakistan'], ['Y', 'Australia'], ['S', 'South America'], ['F', 'Southern and central Africa'], ['U', 'Russia and Central Asia']];
+  const rows = icaoPool.slice(0, 400).map(a => `<tr><td>${a.icao}</td><td><a href="${airportUrl(a)}">${a.iata}</a></td><td>${esc(a.name)}</td><td>${esc(a.countryName)}</td></tr>`).join('');
+  const body = specialHero(c, 'Advanced quiz', title, `<p class="lede">The four-letter codes pilots and air traffic control use. ${icaoPool.length} major airports, 10 questions per round.</p>`, quizBlock('icao', title, [], { kind: 'icao', rows: icaoRows })) + `
+${adSlot()}<div class="wrap">
+<section class="section"><h2>How ICAO codes work</h2><p>The first letter of an ICAO code shows the part of the world, and the second letter usually the country. Learn these and you can place most codes before you see the answer.</p>
+<div class="table-wrap"><table class="list-table"><thead><tr><th>First letter</th><th>Region</th></tr></thead><tbody>${prefixes.map(([l, r]) => `<tr><td><strong>${l}</strong></td><td>${esc(r)}</td></tr>`).join('')}</tbody></table></div>
+<p>More on the difference in <a href="/learn/iata-vs-icao-codes/">IATA vs ICAO codes</a>.</p></section>
+<section class="section"><h2>ICAO codes in this quiz</h2><div class="table-wrap"><table class="list-table"><thead><tr><th>ICAO</th><th>IATA</th><th>Airport</th><th>Country</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+${f.html}
+<section class="section"><h2>More quizzes</h2><div class="cards">${SPECIAL.filter(s => s.slug !== 'icao-codes').map(quizCard).join('')}</div></section></div>`;
+  const ld = { '@context': 'https://schema.org', '@type': 'Quiz', name: title, description: desc, url: SITE + path, educationalLevel: 'Advanced', inLanguage: 'en', isAccessibleForFree: true, about: { '@type': 'Thing', name: 'ICAO airport codes' }, provider: { '@type': 'Organization', name: NAME, url: SITE + '/' },
+    hasPart: icaoPool.slice(0, 5).map(a => ({ '@type': 'Question', eduQuestionType: 'Multiple choice', name: `Which airport has the ICAO code ${a.icao}?`, acceptedAnswer: { '@type': 'Answer', text: `${a.icao} is ${a.name} in ${place(a)} (IATA: ${a.iata}).` } })) };
+  write(path, layout({ path, title: `${title}: Four-Letter Codes | ${NAME}`, description: desc, body, jsonld: [ld, c.ld, f.ld] }), { priority: 0.9 });
+}
+
+function airlinePage() {
+  const path = '/quizzes/airline-codes/';
+  const title = 'Airline Codes Quiz';
+  const c = crumbs([['/', 'Home'], ['/quizzes/', 'Quizzes'], [path, title]]);
+  const desc = `Free airline codes quiz: match ${AIRLINES.length} two-letter IATA airline codes like BA, LH, EK and QF to their airlines. Multiple choice or typed answers.`;
+  const f = faqBlock([
+    ['What is an airline code?', 'An IATA airline code is a two-character identifier, such as BA for British Airways or EK for Emirates. It forms the first part of every flight number, so BA117 is a British Airways flight.'],
+    ['Why are some airline codes letters and numbers?', 'IATA ran short of two-letter combinations, so newer airlines can get codes that mix a letter and a digit, such as U2 for easyJet or 6E for IndiGo.'],
+    ['Do airlines also have ICAO codes?', 'Yes. ICAO airline codes have three letters, for example BAW for British Airways and UAE for Emirates. Air traffic control uses them with the airline\'s radio callsign.'],
+  ]);
+  const rows = AIRLINES.map(([code, airline, country]) => `<tr><td><strong>${esc(code)}</strong></td><td>${esc(airline)}</td><td>${esc(country)}</td></tr>`).join('');
+  const body = specialHero(c, 'Airline quiz', title, `<p class="lede">Every flight number starts with one. How many of the world's ${AIRLINES.length} best-known airline codes can you name?</p>`, quizBlock('airline', title, [], { kind: 'airline', rows: airlineRows })) + `
+${adSlot()}<div class="wrap">
+<section class="section"><h2>Airline codes in this quiz</h2><p class="answer">IATA airline codes are two characters long and appear at the start of every flight number. Here are the ${AIRLINES.length} codes in this quiz.</p>
+<div class="table-wrap"><table class="list-table"><thead><tr><th>Code</th><th>Airline</th><th>Country</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+${f.html}
+<section class="section"><h2>More quizzes</h2><div class="cards">${SPECIAL.filter(s => s.slug !== 'airline-codes').map(quizCard).join('')}</div></section></div>`;
+  const ld = { '@context': 'https://schema.org', '@type': 'Quiz', name: title, description: desc, url: SITE + path, educationalLevel: 'Intermediate', inLanguage: 'en', isAccessibleForFree: true, about: { '@type': 'Thing', name: 'IATA airline codes' }, provider: { '@type': 'Organization', name: NAME, url: SITE + '/' },
+    hasPart: AIRLINES.slice(0, 5).map(([code, airline, country]) => ({ '@type': 'Question', eduQuestionType: 'Multiple choice', name: `Which airline has the code ${code}?`, acceptedAnswer: { '@type': 'Answer', text: `${code} is ${airline} (${country}).` } })) };
+  write(path, layout({ path, title: `${title}: Two-Letter IATA Airline Codes | ${NAME}`, description: desc, body, jsonld: [ld, c.ld, f.ld] }), { priority: 0.9 });
+}
+
+const LAND = readFileSync(join(ROOT, 'data/land-path.txt'), 'utf8').trim();
+function mapPage() {
+  const path = '/quizzes/map/';
+  const title = 'Airport Map Quiz';
+  const c = crumbs([['/', 'Home'], ['/quizzes/', 'Quizzes'], [path, title]]);
+  const desc = 'See an airport code, then click where you think it is on the world map. The closer you get, the more points you score. 10 rounds, free.';
+  const f = faqBlock([
+    ['How does the airport map quiz work?', 'You see an airport code. Click the spot on the world map where you think that airport is. You score up to 1,000 points per round depending on how close you are, over 10 rounds.'],
+    ['How is the map quiz scored?', 'A perfect click scores 1,000 points. You lose a point for every 3 km you are off, so a guess 1,500 km away scores 500 and anything 3,000 km or more away scores 0.'],
+    ['Which airports are in the map quiz?', `The map quiz uses ${mapPool.length} of the world's best-known airports, so it rewards geography as much as code knowledge.`],
+  ]);
+  const data = { pool: mapPool.map(a => [a.iata, a.name, a.city, a.countryName, a.lat, a.lon]) };
+  const body = `<div class="wrap">${c.html}
+<h1>${title}</h1><p class="lede">${desc}</p>
+<div class="mapquiz" data-mapquiz><script type="application/json">${jsonScript(data)}</script>
+<svg class="world-map" viewBox="0 17 1000 394" role="img" aria-label="World map: click to place your guess"><rect class="sea" x="0" y="0" width="1000" height="500"/><path class="land" d="${LAND}"/></svg>
+<div class="map-panel"><p>Ten codes. Click the map where each airport is. Up to 1,000 points per round.</p><button class="btn btn-primary btn-lg map-start">Start the map quiz</button></div>
+<noscript><p>The map quiz needs JavaScript.</p></noscript></div>
+${adSlot()}
+${f.html}
+<section class="section"><h2>More quizzes</h2><div class="cards">${[...SPECIAL.filter(s => s.slug !== 'map'), ...QUIZZES.slice(0, 2)].map(quizCard).join('')}</div></section></div>`;
+  const app = { '@context': 'https://schema.org', '@type': 'WebApplication', name: title, applicationCategory: 'GameApplication', operatingSystem: 'Any', url: SITE + path, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } };
+  write(path, layout({ path, title: `${title}: Find Airports on the World Map | ${NAME}`, description: desc, body, jsonld: [app, c.ld, f.ld], scripts: ['/map.js'] }), { priority: 0.9 });
+}
+
+function dailyArchivePage() {
+  const path = '/daily/archive/';
+  const c = crumbs([['/', 'Home'], ['/daily/', 'Daily Challenge'], [path, 'Past challenges']]);
+  const body = `<div class="wrap narrow">${c.html}<h1>Past Daily Challenges</h1>
+<p class="lede">Missed a day? Play any of the last 60 Daily Challenges. Past challenges don't affect your streak, and your results are saved on this device.</p>
+<ul class="archive-list" data-archive></ul>
+<noscript><p>The archive needs JavaScript.</p></noscript>
+<p><a class="btn btn-primary" href="/daily/">Play today's challenge</a></p></div>`;
+  write(path, layout({ path, title: `Past Daily Airport Code Challenges | ${NAME}`, description: 'Play past Daily Airport Codes Challenges from the last 60 days. Catch up on any day you missed.', body, jsonld: [c.ld] }), { priority: 0.5 });
+}
+
+// ---------- printables & embeds ----------
+function seeded(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function pick(list, n, seed) { const r = seeded(seed), a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
+const PRINTABLE = [
+  { slug: 'easy', title: 'Easy airport codes', items: () => pick(easyPool, 20, 1).map(a => [a.iata, `${a.city}, ${a.countryName}`]), q: 'Write the city for each airport code.' },
+  { slug: 'tricky', title: 'Tricky airport codes', items: () => pick(QUIZZES.find(q => q.slug === 'tricky').pool, 20, 2).map(a => [a.iata, `${a.city} (${a.name})`]), q: 'These codes don\'t match their city. Write the city.' },
+  { slug: 'europe', title: 'European airport codes', items: () => pick(large.filter(a => a.continent === 'EU'), 20, 3).map(a => [a.iata, `${a.city}, ${a.countryName}`]), q: 'Write the city for each airport code.' },
+  { slug: 'north-america', title: 'North American airport codes', items: () => pick(large.filter(a => a.continent === 'NA'), 20, 4).map(a => [a.iata, `${a.city}, ${a.region || a.countryName}`]), q: 'Write the city for each airport code.' },
+  { slug: 'asia', title: 'Asian airport codes', items: () => pick(large.filter(a => a.continent === 'AS'), 20, 5).map(a => [a.iata, `${a.city}, ${a.countryName}`]), q: 'Write the city for each airport code.' },
+  { slug: 'united-states', title: 'US airport codes', items: () => pick(large.filter(a => a.country === 'US'), 20, 6).map(a => [a.iata, `${a.city}, ${a.region}`]), q: 'Write the city and state for each airport code.' },
+  { slug: 'airline-codes', title: 'Airline codes', items: () => pick(AIRLINES, 20, 7).map(([c, n]) => [c, n]), q: 'Write the airline for each two-letter code.' },
+  { slug: 'icao-codes', title: 'ICAO airport codes', items: () => pick(icaoPool, 20, 8).map(a => [a.icao, `${a.iata} · ${a.city}, ${a.countryName}`]), q: 'Write the city (or IATA code) for each ICAO code.' },
+];
+function printablePages() {
+  for (const p of PRINTABLE) {
+    const path = `/printable/${p.slug}/`;
+    const items = p.items();
+    const c = crumbs([['/', 'Home'], ['/printable/', 'Printable quizzes'], [path, p.title]]);
+    const body = `<div class="wrap narrow printable">${c.html}
+<div class="no-print"><h1>Printable ${esc(p.title.toLowerCase())} quiz</h1><p class="lede">A free worksheet of 20 ${esc(p.title.toLowerCase())} with an answer key on the second page. Great for classrooms, pub quizzes and travel fans.</p>
+<p><button class="btn btn-primary" onclick="window.print()">🖨️ Print this quiz</button> <a class="btn btn-ghost" href="/printable/">All printables</a></p></div>
+<section class="sheet"><h2>${esc(p.title)} quiz</h2><p>${esc(p.q)}</p><p class="sheet-name">Name: ____________________ &nbsp; Score: ____ / 20</p>
+<ol class="sheet-list">${items.map(([code]) => `<li><span class="code-chip">${esc(code)}</span><span class="blank"></span></li>`).join('')}</ol>
+<p class="sheet-foot">www.airportcodesquiz.com · more free quizzes online</p></section>
+<section class="sheet answers"><h2>Answer key: ${esc(p.title)}</h2>
+<ol class="sheet-list">${items.map(([code, ans]) => `<li><span class="code-chip">${esc(code)}</span> ${esc(ans)}</li>`).join('')}</ol>
+<p class="sheet-foot">www.airportcodesquiz.com</p></section></div>`;
+    write(path, layout({ path, title: `Printable ${p.title.replace(/\b[a-z]/g, m => m.toUpperCase()).replace('Icao', 'ICAO').replace('Us ', 'US ')} Quiz with Answers | ${NAME}`, description: `Free printable ${p.title.toLowerCase()} quiz: 20 codes on one page plus an answer key. Print it or save as PDF.`, body, jsonld: [c.ld] }), { priority: 0.6 });
+  }
+  const path = '/printable/';
+  const c = crumbs([['/', 'Home'], [path, 'Printable quizzes']]);
+  const body = `<div class="wrap">${c.html}<h1>Printable airport code quizzes</h1>
+<p class="lede">Free worksheets with answer keys. Print them or save as PDF for classrooms, quiz nights, travel games and aviation clubs. Free to use with a link back to this site.</p>
+<div class="cards">${PRINTABLE.map(p => `<a class="card" href="/printable/${p.slug}/"><span class="emoji" aria-hidden="true">🖨️</span><h3>${esc(p.title)}</h3><p>20 codes + answer key</p></a>`).join('')}</div></div>`;
+  write(path, layout({ path, title: `Printable Airport Code Quizzes with Answers | ${NAME}`, description: 'Free printable airport code quizzes and worksheets with answer keys: easy, tricky, by region, US, airline and ICAO codes.', body, jsonld: [c.ld] }), { priority: 0.7 });
+}
+
+const EMBEDS = [
+  ...QUIZZES.map(q => ({ slug: q.slug, title: q.title.replace(/:.*/, ''), block: () => quizBlock('embed-' + q.slug, q.title.replace(/:.*/, ''), q.pool) })),
+  { slug: 'airline-codes', title: 'Airline Codes Quiz', block: () => quizBlock('embed-airline', 'Airline Codes Quiz', [], { kind: 'airline', rows: airlineRows }) },
+  { slug: 'icao-codes', title: 'ICAO Airport Codes Quiz', block: () => quizBlock('embed-icao', 'ICAO Airport Codes Quiz', [], { kind: 'icao', rows: icaoRows }) },
+];
+function embedPages() {
+  for (const e of EMBEDS) {
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(e.title)} | ${NAME}</title>
+<meta name="robots" content="noindex"><link rel="canonical" href="${SITE}/quizzes/${e.slug}/"><link rel="stylesheet" href="/styles.css"></head>
+<body class="embed"><div class="embed-wrap">${e.block()}
+<p class="embed-credit">Powered by <a href="${SITE}/quizzes/${e.slug}/?utm_source=embed" target="_blank" rel="noopener">${NAME}</a> · <a href="${SITE}/embed-quiz/" target="_blank" rel="noopener">Embed this quiz</a></p></div>
+<script src="/quiz.js" defer></script></body></html>`;
+    write(`/embed/${e.slug}/`, html, { sitemap: false });
+  }
+  const path = '/embed-quiz/';
+  const c = crumbs([['/', 'Home'], [path, 'Embed a quiz']]);
+  const snippet = slug => `<iframe src="${SITE}/embed/${slug}/" title="Airport codes quiz" width="100%" height="560" style="border:0;max-width:640px" loading="lazy"></iframe>`;
+  const body = `<div class="wrap">${c.html}<h1>Embed an airport codes quiz on your site</h1>
+<p class="lede">Add a free, playable airport codes quiz to your blog, travel site or classroom page. Copy the code below. It's free, has no ads inside the quiz, and works on mobile.</p>
+<div class="two-col"><div>
+${EMBEDS.map(e => `<h3>${esc(e.title)}</h3><textarea class="embed-code" readonly rows="3" onclick="this.select()">${esc(snippet(e.slug))}</textarea>`).join('')}
+</div><aside><h3>Preview</h3><iframe src="/embed/easy/" title="Easy airport codes quiz preview" width="100%" height="560" style="border:0" loading="lazy"></iframe></aside></div>
+<p class="muted">Using a quiz? We'd love to hear about it: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p></div>`;
+  write(path, layout({ path, title: `Embed a Free Airport Codes Quiz on Your Website | ${NAME}`, description: 'Free embeddable airport code quizzes for blogs, travel sites and classrooms. Copy one line of code to add a playable quiz.', body, jsonld: [c.ld] }), { priority: 0.6 });
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of readdirSync(join(ROOT, 'public'))) copyFileSync(join(ROOT, 'public', f), join(OUT, f));
 copyFileSync(join(ROOT, 'src/styles.css'), join(OUT, 'styles.css'));
 copyFileSync(join(ROOT, 'src/quiz.js'), join(OUT, 'quiz.js'));
+copyFileSync(join(ROOT, 'src/map.js'), join(OUT, 'map.js'));
 
 homePage();
 dailyPage();
 quizzesHub();
 QUIZZES.forEach(quizPage);
+mapPage();
+icaoPage();
+airlinePage();
+dailyArchivePage();
 countryPages();
+statePages();
+printablePages();
+embedPages();
 airportIndex();
 airportPages();
 learnPages();

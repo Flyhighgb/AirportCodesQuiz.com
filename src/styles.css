@@ -203,3 +203,59 @@ a.card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-co
 .site-foot ul { list-style: none; padding: 0; margin: 0; }
 .site-foot li { margin: 6px 0; }
 .foot-note { border-top: 1px solid #1f2d5c; margin-top: 26px; padding-top: 16px; font-size: .82rem; }
+
+/* Leaderboard */
+.leaderboard { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px; text-align: left; }
+.leaderboard h4 { margin: 8px 0; }
+.lb-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.name-input { flex: 1; min-width: 160px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; font: inherit; }
+.board-list { padding-left: 22px; margin: 0; }
+.board-list li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.board-list li span { float: right; color: var(--muted); font-size: .9rem; }
+.archive-list { list-style: none; padding: 0; columns: 2; }
+.archive-list li { padding: 6px 0; break-inside: avoid; }
+
+/* ---------- airport insights ---------- */
+.insights .breakdown { font-size: 1.05rem; }
+.mk mark { background: var(--amber, #ffb703); color: var(--navy, #0b1530); padding: 0 2px; border-radius: 3px; font-weight: 700; }
+.fact-list { padding-left: 1.2em; }
+.fact-list li { margin: 6px 0; }
+
+/* ---------- map quiz ---------- */
+.mapquiz { display: grid; gap: 16px; margin: 20px 0; }
+.world-map { width: 100%; height: auto; display: block; border-radius: 14px; cursor: crosshair; background: #0e2350; box-shadow: 0 8px 30px rgba(11,21,48,.18); touch-action: manipulation; }
+.world-map .sea { fill: #0e2350; }
+.world-map .land { fill: #2d4a8a; stroke: #4766a8; stroke-width: .4; }
+.map-line { stroke: #ffb703; stroke-width: 1.6; stroke-dasharray: 4 3; fill: none; }
+.map-guess { fill: #ff5d5d; stroke: #fff; stroke-width: 1; }
+.map-real { fill: #3ddc84; stroke: #fff; stroke-width: 1; }
+.map-panel { background: var(--navy); color: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 18px rgba(11,21,48,.18); }
+.map-panel .quiz-meta, .map-panel .prompt { color: #c9d4f2; }
+.map-panel .big-score { font-size: 2rem; font-weight: 800; margin: 0; }
+.map-panel .rank { color: var(--amber); }
+.map-panel .btn-ghost { color: #fff; border-color: #3a4f8f; }
+@media (min-width: 980px) { .mapquiz { grid-template-columns: 1fr 300px; align-items: start; } }
+.map-panel .tiles { margin: 8px 0; }
+.map-panel .quiz-meta { margin: 0; }
+
+/* ---------- printables ---------- */
+.sheet { background: #fff; border: 1px solid #dfe5f2; border-radius: 12px; padding: 28px; margin: 24px 0; }
+.sheet-list { columns: 2; column-gap: 32px; padding-left: 1.4em; }
+.sheet-list li { break-inside: avoid; margin: 12px 0; display: list-item; }
+.sheet-list .blank { display: inline-block; width: 60%; border-bottom: 1px solid #555; margin-left: 10px; height: 1.1em; vertical-align: bottom; }
+.sheet-foot { font-size: .8rem; color: #667; margin-top: 18px; }
+.sheet-name { font-weight: 600; }
+@media (max-width: 600px) { .sheet-list { columns: 1; } }
+@media print {
+  .site-head, .site-foot, .crumbs, .no-print, .ad-slot, .skip { display: none !important; }
+  body { background: #fff; }
+  .sheet { border: 0; padding: 0; margin: 0; }
+  .sheet.answers { break-before: page; }
+  .code-chip { border: 1px solid #000; background: #fff !important; color: #000 !important; }
+}
+
+/* ---------- embeds ---------- */
+body.embed { background: transparent; margin: 0; }
+.embed-wrap { max-width: 640px; margin: 0 auto; padding: 8px; }
+.embed-credit { text-align: center; font-size: .85rem; margin: 8px 0 0; color: #556; }
+.embed-code { width: 100%; font: 13px/1.4 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 8px; border: 1px solid #ccd5ea; resize: vertical; }
