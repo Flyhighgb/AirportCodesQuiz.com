@@ -59,6 +59,7 @@ p { margin: 0 0 1em; }
 .hero .lede { font-size: 1.2rem; color: #c9d4f5; max-width: 640px; }
 .hero a { color: var(--amber-2); }
 .hero .btn-primary { color: var(--navy); }
+.hero .quiz a:not(.btn) { color: #1f4fd8; }
 @media (max-width: 900px) { .hero .board { display: none; } }
 .eyebrow { display: inline-block; font: 700 .78rem/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin-bottom: 10px; }
 .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
