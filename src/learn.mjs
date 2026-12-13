@@ -142,7 +142,8 @@ export const ARTICLES = [
 <li><strong>Practise both directions.</strong> Switch between Code → Airport and Airport → Code modes.</li>
 <li><strong>Go typed.</strong> Once multiple choice is easy, use Type the code mode. Recall beats recognition.</li>
 <li><strong>Little and often.</strong> Play the <a href="/daily/">Daily Challenge</a> every day and keep your streak alive.</li>
-</ol>`,
+</ol>
+<p><strong>Try it now:</strong> our free <a href="/practice/">Learn mode</a> uses spaced repetition, so the codes you miss come back until they stick.</p>`,
   },
   {
     slug: 'how-airport-codes-are-assigned',

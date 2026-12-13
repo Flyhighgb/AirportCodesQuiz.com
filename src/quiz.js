@@ -321,6 +321,11 @@
       this.score += pts;
     } else this.streak = 0;
     this.results.push({ q: q, ok: ok, given: given });
+    if (this.kind === 'airport' && /^[A-Z]{3}$/.test(q.iata)) {
+      var srs = store.get('srs', {}), cur = srs[q.iata];
+      if (!ok) { srs[q.iata] = [1, Date.now()]; store.set('srs', srs); }
+      else if (cur && cur[1] <= Date.now()) { srs[q.iata] = [Math.min(cur[0] + 1, 6), Date.now() + [0, 0, 1, 3, 7, 16, 35][Math.min(cur[0] + 1, 6)] * 864e5]; store.set('srs', srs); }
+    }
     var cardEl = this.stage.querySelector('.quiz-card');
     var sb = cardEl && cardEl.querySelector('.speed'); if (sb) sb.classList.add('stopped');
     var seg = cardEl && cardEl.querySelectorAll('.segments span')[this.i]; if (seg) seg.className = ok ? 'ok' : 'bad';
@@ -471,6 +476,7 @@
       });
       box.appendChild(el('h4', { text: 'Codes to review' }));
       box.appendChild(list);
+      if (self.kind === 'airport') box.appendChild(el('p', { class: 'learn-nudge' }, [el('a', { href: '/practice/', text: '🧠 These codes are saved to Learn mode. Practise them until they stick →' })]));
     }
     this.stage.appendChild(box);
     if (this.data.daily && !this.archive) this.stage.appendChild(leaderboardBox(this.date, { score: this.score, correct: this.correct }));

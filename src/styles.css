@@ -361,3 +361,15 @@ body.embed { background: transparent; margin: 0; }
 .challenge-result.win{background:#e6f9ee;color:#0b6b35;border:2px solid #22c55e}
 .challenge-result.lose{background:#fdecec;color:#8a1c1c;border:2px solid #ef4444}
 .challenge-result.tie{background:#eef2ff;color:#3730a3;border:2px solid #6366f1}
+
+/* Learn mode */
+.learn-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.learn-stat{background:var(--card,#fff);border:1px solid rgba(15,23,42,.1);border-radius:12px;padding:10px;text-align:center}
+.learn-stat strong{display:block;font-size:1.6rem;line-height:1.1}
+.learn-stat span{font-size:.85rem;opacity:.75}
+.learn-intro{text-align:center}
+.learn .option span{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.learn .option small{opacity:.7;font-size:.8rem}
+.learn .feedback{margin-top:14px}
+.learn-nudge{margin-top:10px;font-weight:600}
+.learn .feedback a{margin-left:0}.learn .feedback p{margin:0 0 8px;flex-basis:100%}

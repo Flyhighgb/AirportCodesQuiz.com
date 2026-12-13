@@ -30,7 +30,7 @@ function appCardHtml() {
 }
 const TODAY = new Date().toISOString().slice(0, 10);
 // Cache-busting version for CSS/JS, so returning visitors never get stale styles.
-const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
+const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js', 'src/learn.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
 
 const airports = JSON.parse(readFileSync(join(ROOT, 'data/airports.json'), 'utf8'));
 const byCode = Object.fromEntries(airports.map(a => [a.iata, a]));
@@ -136,7 +136,7 @@ ${body}
 <div class="foot-grid">
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
-<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
+<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/practice/">Learn mode</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
 <div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/busiest-airports/">Busiest airports</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
@@ -745,6 +745,7 @@ const airlineRows = AIRLINES.map(([code, airline, country]) => [code, country, a
 const mapPool = [...new Set([...EASY, ...WELL_KNOWN])].map(c => byCode[c]).filter(Boolean);
 const SPECIAL = [
   { slug: 'tricode', href: '/daily/tricode/', title: 'Tricode: Daily Puzzle', badge: 'easy', emoji: '🟩', blurb: 'Guess the hidden airport code in 6 tries. New every day.' },
+  { slug: 'learn', href: '/practice/', title: 'Learn Mode', badge: 'easy', emoji: '🧠', blurb: 'Spaced repetition: codes you miss come back until they stick.' },
   { slug: 'map', href: '/quizzes/map/', title: 'Airport Map Quiz', badge: 'medium', emoji: '🗺️', blurb: 'See a code, click where it is on the world map. Closer = more points.' },
   { slug: 'airline-codes', href: '/quizzes/airline-codes/', title: 'Airline Codes Quiz', badge: 'medium', emoji: '🛩️', blurb: `BA, LH, EK, QF… ${AIRLINES.length} two-letter airline codes.` },
   { slug: 'icao-codes', href: '/quizzes/icao-codes/', title: 'ICAO Airport Codes Quiz', badge: 'hard', emoji: '📡', blurb: 'The four-letter codes pilots use: EGLL, KJFK, RJTT…' },
@@ -1090,6 +1091,31 @@ ${f.html}
   write(path, layout({ path, title: `Tricode: Daily Airport Code Puzzle (Like Wordle) | ${NAME}`.length <= 65 ? `Tricode: Daily Airport Code Puzzle (Like Wordle) | ${NAME}` : 'Tricode: Daily Airport Code Puzzle, Like Wordle', description: 'Guess the hidden airport code in 6 tries. A free daily puzzle like Wordle, with distance and direction clues. New code every day.', body, jsonld: [app, c.ld, f.ld], scripts: ['/tricode.js'] }), { priority: 0.9 });
 }
 
+// ---------- Learn mode (spaced repetition) ----------
+function learnPage() {
+  const deck = [...new Set([...EASY, ...WORLD.map(x => x[0]), ...WELL_KNOWN, ...EUROPE.slice(0, 60).map(x => x[0]), ...US.slice(0, 50).map(x => x[0]), ...ASIA.slice(0, 50).map(x => x[0])])].filter(c => byCode[c] && /^[A-Z]{3}$/.test(c));
+  const path = '/practice/';
+  const c = crumbs([['/', 'Home'], [path, 'Learn mode']]);
+  const f = faqBlock([
+    ['What is the fastest way to learn airport codes?', 'Use spaced repetition: test yourself, then review each code just before you would forget it. Codes you miss come back the same day, and codes you know come back after 1, 3, 7, 16 and then 35 days. Most people can learn the 100 busiest airport codes in two weeks with 5 minutes a day.'],
+    ['How does Learn mode work?', 'Each round has 10 cards. Codes that are due for review come first, then new codes from the world\'s busiest and best-known airports. A right answer moves the code up a level so you see it less often; a wrong answer sends it back to the start.'],
+    ['Do codes I miss in other quizzes get added?', 'Yes. Any airport code you get wrong in a quiz on this site is added to Learn mode automatically, so you can practise exactly the codes you find hard.'],
+    ['Is my progress saved?', 'Your progress is saved in your browser on this device. There is no account and nothing is sent to us. Clearing your browser data resets it.'],
+    ['When is a code mastered?', 'A code counts as mastered once you have answered it correctly at five spaced reviews in a row.'],
+  ]);
+  const body = `<div class="wrap narrow">${c.html}
+<h1>Learn Airport Codes <span class="badge">Spaced repetition</span></h1>
+<p class="lede">The quickest way to memorise airport codes: 10 cards a round, and the codes you miss keep coming back until they stick. ${deck.length} of the world's most useful codes, plus any you miss in our other quizzes.</p>
+<div class="learn" data-learn><script type="application/json">${jsonScript({ d: Buffer.from(deck.join('')).toString('base64'), db: `/codes-db.json?v=${V}` })}</script><noscript><p>Learn mode needs JavaScript.</p></noscript></div>
+${adSlot()}
+<section class="section"><h2>How to memorise airport codes</h2>
+<p>Many codes are easy once you know the pattern: the code is often the first letters of the city (<a href="/airports/mad/">MAD</a> Madrid, <a href="/airports/ams/">AMS</a> Amsterdam). Others keep an old name (<a href="/airports/ord/">ORD</a> was Orchard Field, <a href="/airports/pek/">PEK</a> is from Peking). Most Canadian codes start with Y, and codes starting with N were reserved for the US Navy, which is why Newark is <a href="/airports/ewr/">EWR</a>. Learn the patterns, then let spaced repetition handle the rest.</p>
+<p>When you are ready, test yourself with the <a href="/quizzes/easy/">easy quiz</a>, try the <a href="/daily/tricode/">Tricode daily puzzle</a>, or browse the <a href="/busiest-airports/">busiest airports</a>.</p></section>
+${f.html}</div>`;
+  const app = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Learn airport codes with spaced repetition', applicationCategory: 'EducationalApplication', operatingSystem: 'Any', url: SITE + path, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } };
+  write(path, layout({ path, title: `Learn Airport Codes Fast: Spaced Repetition Practice`, description: `Memorise airport codes with spaced repetition. 10 cards a round, missed codes come back until they stick. ${deck.length} key codes, free, no sign-up.`, body, jsonld: [app, c.ld, f.ld], scripts: ['/learn.js'] }), { priority: 0.8 });
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -1098,6 +1124,7 @@ copyFileSync(join(ROOT, 'src/styles.css'), join(OUT, 'styles.css'));
 copyFileSync(join(ROOT, 'src/quiz.js'), join(OUT, 'quiz.js'));
 copyFileSync(join(ROOT, 'src/map.js'), join(OUT, 'map.js'));
 copyFileSync(join(ROOT, 'src/tricode.js'), join(OUT, 'tricode.js'));
+copyFileSync(join(ROOT, 'src/learn.js'), join(OUT, 'learn.js'));
 
 homePage();
 dailyPage();
@@ -1116,6 +1143,7 @@ cityPages();
 dataPage();
 busiestPages();
 tricodePage();
+learnPage();
 airportPages();
 learnPages();
 staticPages();
