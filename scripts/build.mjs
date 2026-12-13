@@ -17,6 +17,17 @@ const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'hello@airportcodesquiz.com';
 const ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || '';
 const ADSENSE_SLOT = process.env.ADSENSE_SLOT || '';
 const GA_ID = process.env.GA_ID || '';
+// Mobile app store links. Set APP_IOS_URL / APP_ANDROID_URL (Cloudflare Pages env vars) or edit the defaults here.
+const APP_IOS_URL = process.env.APP_IOS_URL || '';
+const APP_ANDROID_URL = process.env.APP_ANDROID_URL || '';
+const HAS_APP = !!(APP_IOS_URL || APP_ANDROID_URL);
+const APP_IOS_ID = (APP_IOS_URL.match(/id(\d{6,})/) || [])[1] || '';
+function appCardHtml() {
+  if (!HAS_APP) return '';
+  return `<section class="app-card" id="app"><span class="app-icon" aria-hidden="true"><b>A</b><b>C</b><b>Q</b></span>
+<div><h2>Get the Airport Codes Quiz app</h2><p>Take the quiz with you. Available on iPhone and Android.</p></div>
+<div class="store-btns">${APP_IOS_URL ? `<a class="store-btn" href="${esc(APP_IOS_URL)}" target="_blank" rel="noopener">Download on the App Store</a>` : ''}${APP_ANDROID_URL ? `<a class="store-btn" href="${esc(APP_ANDROID_URL)}" target="_blank" rel="noopener">Get it on Google Play</a>` : ''}</div></section>`;
+}
 const TODAY = new Date().toISOString().slice(0, 10);
 // Cache-busting version for CSS/JS, so returning visitors never get stale styles.
 const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
@@ -105,6 +116,8 @@ ${noindex ? '<meta name="robots" content="noindex">' : '<meta name="robots" cont
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="/styles.css?v=${V}">
+${APP_IOS_ID ? `<meta name="apple-itunes-app" content="app-id=${APP_IOS_ID}">` : ''}
+${HAS_APP ? `<script>window.ACQ_APP=${jsonScript({ ios: APP_IOS_URL, android: APP_ANDROID_URL })}</script>` : ''}
 ${ADSENSE_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>` : ''}
 ${GA_ID ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${GA_ID}');</script>` : ''}
 ${ld}
@@ -123,7 +136,7 @@ ${body}
 <div class="foot-grid">
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
-<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li></ul></div>
+<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
 <div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/busiest-airports/">Busiest airports</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
@@ -261,6 +274,7 @@ function homePage() {
 <div class="cards">${[...SPECIAL, ...QUIZZES].map(quizCard).join('')}</div></section>
 ${adSlot()}
 <section class="section"><h2>Codes with a story</h2><p>Why is Chicago ORD and Orlando MCO? Tap a code to find out.</p><ul class="chips">${storyChips}</ul></section>
+${appCardHtml()}
 <section class="section"><h2>Cities with more than one airport</h2><p>London has six airport codes and New York three. Which is which?</p><ul class="chips">${METROS.slice(0, 16).map(m => `<li><a href="${cityUrl(m)}">${esc(m.city)} <span class="muted">(${m.aps.map(x => x.iata).join(' ')})</span></a></li>`).join('')}</ul><p><a href="/cities/">All city airport codes →</a></p></section>
 <section class="section"><h2>Learn the codes</h2><div class="cards">${ARTICLES.map(a => `<a class="card" href="/learn/${a.slug}/"><h3>${esc(a.h1)}</h3><p>${esc(a.description.slice(0, 120))}…</p></a>`).join('')}</div></section>
 <section class="section"><h2>Look up any airport code</h2><p>Browse all ${airports.length.toLocaleString('en-GB')} airports alphabetically or by country.</p>
@@ -289,6 +303,7 @@ function dailyPage() {
 ${adSlot()}
 <div class="wrap">
 <p style="margin-top:20px"><a href="/daily/archive/">Missed a day? Play past challenges →</a></p>
+${appCardHtml()}
 <section class="section"><h2>Warm up first</h2><div class="cards">${QUIZZES.slice(0, 4).map(quizCard).join('')}</div></section>
 ${f.html}</div>`;
   const app = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Daily Airport Codes Challenge', applicationCategory: 'GameApplication', operatingSystem: 'Any', url: SITE + path, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } };

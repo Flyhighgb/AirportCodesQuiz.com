@@ -42,14 +42,105 @@
     return d && d >= LAUNCH && d <= utcDay() ? d : utcDay();
   }
 
+  var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
   function tiles(code, cls) {
     var wrap = el('div', { class: 'tiles ' + (cls || ''), 'aria-label': code.split('').join(' ') });
     code.split('').forEach(function (ch, i) {
-      var t = el('span', { class: 'tile', text: ch, 'aria-hidden': 'true' });
+      var t = el('span', { class: 'tile', text: REDUCED ? ch : ABC[Math.floor(Math.random() * 26)], 'aria-hidden': 'true' });
       t.style.animationDelay = (i * 90) + 'ms';
       wrap.appendChild(t);
+      if (!REDUCED) {
+        // Split-flap effect: letters clatter through the alphabet before settling.
+        var flips = 4 + i * 2, n = 0;
+        var iv = setInterval(function () {
+          n++;
+          if (n >= flips) { t.textContent = ch; t.classList.add('settled'); clearInterval(iv); return; }
+          t.textContent = ABC[Math.floor(Math.random() * 26)];
+        }, 45);
+      }
     });
     return wrap;
+  }
+
+  // ---------- effects ----------
+  var COLORS = ['#ffb703', '#fb8500', '#3ddc84', '#1f4fd8', '#ff5d5d', '#8ecae6'];
+  function confetti(host, count) {
+    if (REDUCED || !host) return;
+    var layer = el('div', { class: 'confetti', 'aria-hidden': 'true' });
+    for (var i = 0; i < count; i++) {
+      var p = el('i');
+      p.style.left = (35 + Math.random() * 30) + '%';
+      p.style.background = COLORS[i % COLORS.length];
+      p.style.setProperty('--dx', (Math.random() * 2 - 1) * 260 + 'px');
+      p.style.setProperty('--dy', -(120 + Math.random() * 240) + 'px');
+      p.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+      p.style.animationDelay = Math.random() * 120 + 'ms';
+      layer.appendChild(p);
+    }
+    host.appendChild(layer);
+    setTimeout(function () { layer.remove(); }, 1600);
+  }
+  function popPoints(host, text) {
+    if (!host) return;
+    var p = el('span', { class: 'points-pop', text: text, 'aria-hidden': 'true' });
+    host.appendChild(p);
+    setTimeout(function () { p.remove(); }, 1100);
+  }
+  function countUp(node, to, suffix) {
+    if (REDUCED) { node.textContent = to + suffix; return; }
+    var t0 = performance.now(), dur = 900;
+    (function step(t) {
+      var k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      node.textContent = Math.round(to * e) + suffix;
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  var audio = null;
+  function sound(kind) {
+    if (!store.get('sound', false)) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      var notes = kind === 'ok' ? [660, 880] : kind === 'bad' ? [220, 160] : [523, 659, 784, 1047];
+      notes.forEach(function (f, i) {
+        var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.09;
+        o.type = kind === 'bad' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.18);
+      });
+    } catch (e) {}
+  }
+  // Pilot level from lifetime points: level n needs 400 * n * (n - 1) points.
+  function levelInfo(xp) {
+    var n = 1; while (xp >= 400 * (n + 1) * n) n++;
+    var lo = 400 * n * (n - 1), hi = 400 * (n + 1) * n;
+    return { n: n, pct: Math.round((xp - lo) / (hi - lo) * 100), toNext: hi - xp };
+  }
+  function levelBadge(extraXp) {
+    var xp = store.get('xp', 0), L = levelInfo(xp);
+    var bar = el('span', { class: 'lvl-bar' }, [(function () { var b = el('span'); b.style.width = L.pct + '%'; return b; })()]);
+    return el('div', { class: 'lvl', title: xp.toLocaleString() + ' lifetime points' }, [
+      el('strong', { text: '✈ Pilot level ' + L.n }), bar, el('small', { text: L.toNext.toLocaleString() + ' pts to level ' + (L.n + 1) })
+    ]);
+  }
+  function soundToggle() {
+    var on = store.get('sound', false);
+    var b = el('button', { type: 'button', class: 'sound-toggle', 'aria-pressed': on ? 'true' : 'false', title: on ? 'Sound on' : 'Sound off', text: on ? '🔊' : '🔈' });
+    b.addEventListener('click', function () { on = !on; store.set('sound', on); b.textContent = on ? '🔊' : '🔈'; b.setAttribute('aria-pressed', on); b.title = on ? 'Sound on' : 'Sound off'; if (on) sound('ok'); });
+    return b;
+  }
+  function appCard() {
+    var A = window.ACQ_APP;
+    if (!A || (!A.ios && !A.android)) return null;
+    return el('div', { class: 'app-card app-card-sm' }, [
+      el('span', { class: 'app-icon', 'aria-hidden': 'true' }, [el('b', { text: 'A' }), el('b', { text: 'C' }), el('b', { text: 'Q' })]),
+      el('div', {}, [el('strong', { text: 'Play anywhere with the app' }), el('small', { text: 'Take the quiz with you on iPhone and Android.' })]),
+      el('div', { class: 'store-btns' }, [
+        A.ios ? el('a', { class: 'store-btn', href: A.ios, target: '_blank', rel: 'noopener', text: 'Download on the App Store' }) : null,
+        A.android ? el('a', { class: 'store-btn', href: A.android, target: '_blank', rel: 'noopener', text: 'Get it on Google Play' }) : null
+      ])
+    ]);
   }
 
   var MODES = {
@@ -92,7 +183,8 @@
       tiles(this.pool[Math.floor(Math.random() * this.pool.length)].iata, 'tiles-lg'),
       el('p', { class: 'quiz-meta', text: this.count + ' questions · ' + this.pool.length.toLocaleString() + ' airports in this quiz' + (best !== null ? ' · Your best: ' + best + ' pts' : '') }),
       modes,
-      el('button', { type: 'button', class: 'btn btn-primary btn-lg', text: 'Start quiz ✈', onclick: function () { self.start(); } })
+      el('button', { type: 'button', class: 'btn btn-primary btn-lg', text: 'Start quiz ✈', onclick: function () { self.start(); } }),
+      store.get('xp', 0) > 0 ? levelBadge() : null
     ]));
   };
 
@@ -125,6 +217,7 @@
       var rest = mixed.filter(function (p) { return !p.easy; }).slice(0, this.count - easy.length);
       this.questions = easy.concat(rest);
     } else this.questions = shuffle(this.pool, rnd).slice(0, this.count);
+    clearTimeout(this.autoTimer);
     this.i = 0; this.score = 0; this.correct = 0; this.streak = 0; this.bestStreak = 0; this.results = [];
     this.ask();
   };
@@ -140,14 +233,19 @@
   };
 
   Quiz.prototype.header = function () {
-    var pct = (this.i / this.count) * 100;
+    var self = this;
+    var segs = el('div', { class: 'segments', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(this.count), 'aria-valuenow': String(this.i) });
+    for (var k = 0; k < this.count; k++) {
+      var r = this.results[k];
+      segs.appendChild(el('span', { class: r ? (r.ok ? 'ok' : 'bad') : (k === this.i ? 'now' : '') }));
+    }
     return el('div', { class: 'quiz-head' }, [
       el('span', { text: 'Question ' + (this.i + 1) + ' / ' + this.count }),
-      el('span', { class: 'quiz-streak', text: this.streak > 1 ? this.streak + ' in a row 🔥' : '' }),
+      el('span', { class: 'quiz-streak' + (this.streak >= 3 ? ' hot' : ''), text: this.streak > 1 ? '🔥 ' + this.streak + ' in a row' : '' }),
       el('span', { class: 'quiz-score', text: this.score + ' pts' }),
-      el('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(this.count), 'aria-valuenow': String(this.i) }, [
-        (function () { var b = el('span'); b.style.width = pct + '%'; return b; })()
-      ])
+      soundToggle(),
+      segs,
+      el('div', { class: 'speed', title: 'Answer fast for up to 50 bonus points' }, [el('span', { class: 'speed-bar' }), el('small', { text: '⚡ Speed bonus' })])
     ]);
   };
 
@@ -205,6 +303,12 @@
       this.score += pts;
     } else this.streak = 0;
     this.results.push({ q: q, ok: ok, given: given });
+    var cardEl = this.stage.querySelector('.quiz-card');
+    var sb = cardEl && cardEl.querySelector('.speed'); if (sb) sb.classList.add('stopped');
+    var seg = cardEl && cardEl.querySelectorAll('.segments span')[this.i]; if (seg) seg.className = ok ? 'ok' : 'bad';
+    var sc = cardEl && cardEl.querySelector('.quiz-score'); if (sc) { sc.textContent = this.score + ' pts'; sc.classList.add('bump'); }
+    var st = cardEl && cardEl.querySelector('.quiz-streak'); if (st) { st.textContent = this.streak > 1 ? '🔥 ' + this.streak + ' in a row' : ''; st.classList.toggle('hot', this.streak >= 3); }
+    if (ok) { sound('ok'); popPoints(cardEl, '+' + pts); confetti(cardEl, this.streak >= 3 ? 26 : 12); } else { sound('bad'); if (cardEl) cardEl.classList.add('miss'); }
 
     container.querySelectorAll('button, input').forEach(function (b) {
       b.disabled = true;
@@ -222,9 +326,13 @@
     card.appendChild(fb);
     card.appendChild(next);
     next.focus({ preventScroll: true });
+    // Keep the pace up: after a correct answer, move on automatically.
+    if (ok && this.i + 1 < this.count) { next.classList.add('auto'); this.autoTimer = setTimeout(function () { self.next(); }, 1500); }
   };
 
   Quiz.prototype.next = function () {
+    clearTimeout(this.autoTimer);
+    if (this.i >= this.count) return;
     this.i++;
     if (this.i < this.count) this.ask(); else this.finish();
   };
@@ -259,6 +367,8 @@
     var stats = store.get('stats', { played: 0, correct: 0, answered: 0 });
     stats.played++; stats.correct += this.correct; stats.answered += this.count;
     store.set('stats', stats);
+    this.levelBefore = levelInfo(store.get('xp', 0)).n;
+    store.set('xp', store.get('xp', 0) + this.score);
 
     if (this.data.daily && this.archive) {
       store.set('dailyArchive:' + this.date, { correct: this.correct, count: this.count, score: this.score, grid: this.results.map(function (r) { return r.ok ? 1 : 0; }) });
@@ -280,14 +390,34 @@
     var r = this.rating();
     this.clear();
     var missed = this.results.filter(function (x) { return !x.ok; });
+    var pct = this.correct / this.count;
+    var C = 2 * Math.PI * 52;
+    var ring = el('div', { class: 'ring' });
+    ring.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '"/></svg>';
+    var inner = el('div', { class: 'ring-text' }, [el('strong', { text: this.correct + '/' + this.count }), el('small', { text: Math.round(pct * 100) + '%' })]);
+    ring.appendChild(inner);
+    setTimeout(function () { var fg = ring.querySelector('.ring-fg'); if (fg) fg.style.strokeDashoffset = C * (1 - pct); }, 60);
+    var scoreNode = el('p', { class: 'score-line' });
+    var badge = { Captain: '👨‍✈️', 'First Officer': '🧑‍✈️', 'Frequent Flyer': '✈️', 'Seasoned Traveller': '🧳', Passenger: '🎫' }[r[0]] || '✈️';
+    var thresholds = [[1, 'Captain'], [0.8, 'First Officer'], [0.6, 'Frequent Flyer'], [0.4, 'Seasoned Traveller']];
+    var nextRank = null;
+    for (var t = thresholds.length - 1; t >= 0; t--) if (pct < thresholds[t][0]) { nextRank = [Math.ceil(thresholds[t][0] * this.count) - this.correct, thresholds[t][1]]; break; }
+    var lvlNow = levelInfo(store.get('xp', 0)).n;
     var box = el('div', { class: 'quiz-results' }, [
       el('p', { class: 'rank-label', text: 'Your rank' }),
+      el('div', { class: 'rank-badge', 'aria-hidden': 'true', text: badge }),
       el('h3', { class: 'rank', text: r[0] }),
-      el('p', { class: 'big-score', text: this.correct + ' / ' + this.count }),
-      el('p', { text: this.score + ' points' + (this.bestStreak > 2 ? ' · best streak ' + this.bestStreak : '') + (newBest ? ' · New personal best! 🎉' : '') }),
-      el('p', { class: 'muted', text: r[1] }),
-      el('div', { class: 'grid-emoji', 'aria-hidden': 'true', text: this.results.map(function (x) { return x.ok ? '🟩' : '🟥'; }).join('') })
+      ring,
+      scoreNode,
+      newBest ? el('p', { class: 'new-best', text: '🏆 New personal best!' }) : null,
+      lvlNow > (this.levelBefore || lvlNow) ? el('p', { class: 'new-best', text: '⬆ Level up! You are now Pilot level ' + lvlNow }) : null,
+      el('p', { class: 'muted', text: r[1] + (nextRank ? ' ' + nextRank[0] + ' more correct to reach ' + nextRank[1] + '.' : '') }),
+      el('div', { class: 'grid-emoji', 'aria-hidden': 'true', text: this.results.map(function (x) { return x.ok ? '🟩' : '🟥'; }).join('') }),
+      levelBadge()
     ]);
+    countUp(scoreNode, this.score, ' points' + (this.bestStreak > 2 ? ' · best streak ' + this.bestStreak + ' 🔥' : ''));
+    sound('done');
+    if (pct === 1 || newBest) setTimeout(function () { confetti(box, 70); }, 300);
     var actions = el('div', { class: 'actions' });
     var shareBtn = el('button', { type: 'button', class: 'btn btn-primary', text: 'Share score', onclick: function () { self.share(shareBtn); } });
     actions.appendChild(shareBtn);
@@ -304,6 +434,7 @@
     }
     this.stage.appendChild(box);
     if (this.data.daily && !this.archive) this.stage.appendChild(leaderboardBox(this.date, { score: this.score, correct: this.correct }));
+    var ac = appCard(); if (ac) this.stage.appendChild(ac);
   };
 
   Quiz.prototype.dailyDone = function (d) {
