@@ -149,6 +149,83 @@
     type: { label: 'Type the code', hint: 'No options. Expert mode.' }
   };
 
+
+  // ---------- Badges and passport (stored on this device) ----------
+  var BADGES = [
+    ['first-flight', '🛫', 'First flight', 'Finish any quiz'],
+    ['perfect', '💯', 'Perfect ten', 'Score 10/10 on any quiz'],
+    ['streak', '🔥', 'On a roll', 'Get 7 answers right in a row'],
+    ['typist', '⌨️', 'Touch typist', 'Score 8/10 or more in Type the code mode'],
+    ['daily', '☀️', 'Daily flyer', 'Finish a Daily Challenge'],
+    ['daily7', '📆', 'Frequent flyer', 'Keep a 7-day Daily Challenge streak'],
+    ['tricode', '🟩', 'Code breaker', 'Solve a Tricode puzzle'],
+    ['tricode3', '🧠', 'Mind reader', 'Solve Tricode in 3 guesses or fewer'],
+    ['cartographer', '🗺️', 'Navigator', 'Score 7,000+ on the map quiz'],
+    ['icao', '📡', 'Radio check', 'Score 8/10 or more on the ICAO quiz'],
+    ['airline', '🛩️', 'Gate agent', 'Score 8/10 or more on the airline codes quiz'],
+    ['explorer', '🧳', 'Explorer', 'Score 8/10 or more on a themed pack'],
+    ['challenger', '⚔️', 'Duellist', 'Win a head-to-head challenge'],
+    ['scholar', '🎓', 'Scholar', 'Master 25 codes in Learn mode'],
+    ['pilot', '👨‍✈️', 'Captain', 'Score 20+ in Pilot mode'],
+    ['crew', '💺', 'Senior crew', 'Score 25+ in Cabin crew mode'],
+    ['globetrotter', '🌍', 'Globetrotter', 'Collect all six continent stamps'],
+    ['stamp10', '🛂', 'Well travelled', 'Collect 10 passport stamps']
+  ];
+  var CONT_STAMPS = { 'europe': ['Europe', '🌍'], 'asia': ['Asia', '🌏'], 'north-america': ['North America', '🌎'], 'south-america': ['South America', '🌎'], 'africa': ['Africa', '🌍'], 'oceania': ['Oceania', '🌏'] };
+  var PACKS = ['holiday-airports', 'ski-airports', 'island-airports', 'airline-hubs', 'funny-airport-codes'];
+  function badgeInfo(id) { for (var i = 0; i < BADGES.length; i++) if (BADGES[i][0] === id) return BADGES[i]; return null; }
+  var toastQ = [], toastBusy = false;
+  function toast(icon, title, sub) { toastQ.push([icon, title, sub]); if (!toastBusy) nextToast(); }
+  function nextToast() {
+    var d = toastQ.shift(); if (!d) { toastBusy = false; return; }
+    toastBusy = true;
+    var t = el('a', { class: 'acq-toast', href: '/passport/' }, [el('span', { class: 'acq-toast-icon', text: d[0] }), el('span', {}, [el('strong', { text: d[1] }), el('small', { text: d[2] })])]);
+    var stack = document.querySelector('.acq-toasts') || document.body.appendChild(el('div', { class: 'acq-toasts', 'aria-live': 'polite' }));
+    stack.appendChild(t);
+    setTimeout(function () { t.classList.add('show'); }, 30);
+    setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); nextToast(); }, 350); }, 2600);
+  }
+  function award(id) {
+    var b = badgeInfo(id); if (!b) return false;
+    var got = store.get('badges', {});
+    if (got[id]) return false;
+    got[id] = Date.now(); store.set('badges', got);
+    toast(b[1], 'Badge unlocked: ' + b[2], b[3]);
+    return true;
+  }
+  function stamp(id, name, icon, score) {
+    var st = store.get('stamps', {});
+    var isNew = !st[id];
+    if (!isNew && st[id].score >= score) return;
+    st[id] = { name: name, icon: icon, score: score, date: utcDay(), href: location.pathname };
+    store.set('stamps', st);
+    if (isNew) {
+      toast(icon, 'Passport stamp: ' + name, 'Added to your passport');
+      var keys = Object.keys(st);
+      if (keys.length >= 10) award('stamp10');
+      if (Object.keys(CONT_STAMPS).every(function (k) { return st[k]; })) award('globetrotter');
+    }
+  }
+  window.ACQ = window.ACQ || {};
+  window.ACQ.award = award;
+  window.ACQ.stamp = stamp;
+  function checkQuizBadges(q) {
+    if (q.data.id.indexOf('embed-') === 0) return;
+    var id = q.data.id, good = q.count >= 10 && q.correct >= 8;
+    award('first-flight');
+    if (q.count >= 10 && q.correct === q.count) award('perfect');
+    if (q.bestStreak >= 7) award('streak');
+    if (q.mode === 'type' && good) award('typist');
+    if (q.data.daily) { award('daily'); if (store.get('streak', { n: 0 }).n >= 7) award('daily7'); }
+    if (id === 'icao' && good) award('icao');
+    if (id === 'airline' && good) award('airline');
+    if (PACKS.indexOf(id) >= 0 && good) award('explorer');
+    if (!good) return;
+    var name = q.data.title.replace(/ (Airport Codes Quiz|airports quiz)$/, '');
+    if (CONT_STAMPS[id]) stamp(id, CONT_STAMPS[id][0], CONT_STAMPS[id][1], q.correct);
+    else if (/^(country|state)-/.test(id)) stamp(id, name, id.indexOf('state-') === 0 ? '🇺🇸' : '🛂', q.correct);
+  }
+
   // Head-to-head: ?c=seed.mode.score.correct.name replays the same questions.
   function readChallenge() {
     var m = /[?&]c=([^&#]+)/.exec(location.search);
@@ -419,6 +496,7 @@
       store.set('streak', s);
     }
     this.renderResults(newBest);
+    checkQuizBadges(this);
   };
 
   Quiz.prototype.renderResults = function (newBest) {
@@ -571,6 +649,43 @@
       ]));
       d = new Date(d.getTime() - 864e5);
     }
+  }
+
+  // Passport page
+  var pass = document.querySelector('[data-passport]');
+  if (pass) {
+    var got = store.get('badges', {}), st = store.get('stamps', {});
+    var nb = BADGES.filter(function (b) { return got[b[0]]; }).length;
+    var stats = store.get('stats', { played: 0, correct: 0, answered: 0 });
+    var lv = levelInfo(store.get('xp', 0));
+    pass.appendChild(el('div', { class: 'learn-stats' }, [
+      el('div', { class: 'learn-stat' }, [el('strong', { text: String(nb) + '/' + BADGES.length }), el('span', { text: 'Badges' })]),
+      el('div', { class: 'learn-stat' }, [el('strong', { text: String(Object.keys(st).length) }), el('span', { text: 'Stamps' })]),
+      el('div', { class: 'learn-stat' }, [el('strong', { text: String(stats.played) }), el('span', { text: 'Quizzes played' })])
+    ]));
+    pass.appendChild(el('p', { class: 'muted', text: 'Level ' + lv.n + '. Your passport is saved in this browser only.' }));
+    pass.appendChild(el('h2', { text: 'Continent stamps' }));
+    var cont = el('div', { class: 'stamps' });
+    Object.keys(CONT_STAMPS).forEach(function (k) {
+      var s2 = st[k];
+      cont.appendChild(el('a', { class: 'stamp' + (s2 ? ' got' : ''), href: '/quizzes/' + k + '/' }, [el('span', { class: 'stamp-icon', text: CONT_STAMPS[k][1] }), el('strong', { text: CONT_STAMPS[k][0] }), el('small', { text: s2 ? s2.score + '/10 · ' + s2.date : 'Score 8/10 to stamp' })]));
+    });
+    pass.appendChild(cont);
+    var others = Object.keys(st).filter(function (k) { return !CONT_STAMPS[k]; });
+    pass.appendChild(el('h2', { text: 'Country and state stamps' }));
+    if (others.length) {
+      var oc = el('div', { class: 'stamps' });
+      others.sort(function (a, b) { return st[a].name.localeCompare(st[b].name); }).forEach(function (k) {
+        oc.appendChild(el('a', { class: 'stamp got', href: st[k].href || '/countries/' }, [el('span', { class: 'stamp-icon', text: st[k].icon }), el('strong', { text: st[k].name }), el('small', { text: st[k].score + '/10 · ' + st[k].date })]));
+      });
+      pass.appendChild(oc);
+    } else pass.appendChild(el('p', {}, [document.createTextNode('No country stamps yet. Score 8/10 or more on any '), el('a', { href: '/countries/', text: 'country quiz' }), document.createTextNode(' or US state quiz to collect one.')]));
+    pass.appendChild(el('h2', { text: 'Badges' }));
+    var bg = el('div', { class: 'badges' });
+    BADGES.forEach(function (b) {
+      bg.appendChild(el('div', { class: 'badge-tile' + (got[b[0]] ? ' got' : '') }, [el('span', { class: 'badge-icon', text: got[b[0]] ? b[1] : '🔒' }), el('strong', { text: b[2] }), el('small', { text: b[3] })]));
+    });
+    pass.appendChild(bg);
   }
 
   // Mobile nav toggle

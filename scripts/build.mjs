@@ -136,7 +136,7 @@ ${body}
 <div class="foot-grid">
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
-<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/practice/">Learn mode</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
+<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/practice/">Learn mode</a></li><li><a href="/passport/">Your passport</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
 <div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/busiest-airports/">Busiest airports</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
@@ -1143,6 +1143,24 @@ ${f.html}</div>`;
   write(path, layout({ path, title: `Learn Airport Codes Fast: Spaced Repetition Practice`, description: `Memorise airport codes with spaced repetition. 10 cards a round, missed codes come back until they stick. ${deck.length} key codes, free, no sign-up.`, body, jsonld: [app, c.ld, f.ld], scripts: ['/learn.js'] }), { priority: 0.8 });
 }
 
+// ---------- Passport (badges and stamps) ----------
+function passportPage() {
+  const path = '/passport/';
+  const c = crumbs([['/', 'Home'], [path, 'Your passport']]);
+  const f = faqBlock([
+    ['How do I earn passport stamps?', 'Score 8 out of 10 or more on a continent, country or US state quiz and that region is stamped in your passport. Collect all six continents for the Globetrotter badge.'],
+    ['How do I unlock badges?', 'Badges unlock as you play: finish your first quiz, score a perfect 10, solve the Tricode puzzle, win a head-to-head challenge, master codes in Learn mode and more. Locked badges show what you need to do.'],
+    ['Do I need an account?', 'No. Your passport is saved in your browser on this device, and nothing is sent to us. Clearing your browser data resets it.'],
+  ]);
+  const body = `<div class="wrap narrow">${c.html}
+<h1>Your airport codes passport 🛂</h1>
+<p class="lede">Collect a stamp for every continent, country and US state you master, and unlock badges as you play.</p>
+<div class="passport" data-passport><noscript><p>Your passport needs JavaScript.</p></noscript></div>
+<section class="section"><h2>Where to start</h2><div class="cards">${[...QUIZZES.filter(q => q.continent).slice(0, 3), SPECIAL[0], SPECIAL[1]].map(quizCard).join('')}</div></section>
+${f.html}</div>`;
+  write(path, layout({ path, title: `Your Passport: Badges and Stamps | ${NAME}`, description: 'Collect passport stamps for every continent, country and US state you master, and unlock badges as you play free airport code quizzes.', body, jsonld: [c.ld, f.ld] }), { priority: 0.5 });
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -1171,6 +1189,7 @@ dataPage();
 busiestPages();
 tricodePage();
 learnPage();
+passportPage();
 airportPages();
 learnPages();
 staticPages();

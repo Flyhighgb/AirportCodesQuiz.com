@@ -77,6 +77,7 @@
     panel.innerHTML = '';
     var best = 0; try { best = +localStorage.getItem('acq:best:map') || 0; } catch (e) {}
     if (total > best) try { localStorage.setItem('acq:best:map', total); } catch (e) {}
+    if (window.ACQ && window.ACQ.award) { window.ACQ.award('first-flight'); if (total >= 7000) window.ACQ.award('cartographer'); }
     panel.appendChild(h('p', 'rank-label', 'Your score'));
     panel.appendChild(h('p', 'big-score', total.toLocaleString() + ' / 10,000'));
     var rank = total >= 8500 ? 'Navigator' : total >= 6500 ? 'Captain' : total >= 4500 ? 'First Officer' : total >= 2500 ? 'Frequent Flyer' : 'Passenger';

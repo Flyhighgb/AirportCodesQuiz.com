@@ -373,3 +373,24 @@ body.embed { background: transparent; margin: 0; }
 .learn .feedback{margin-top:14px}
 .learn-nudge{margin-top:10px;font-weight:600}
 .learn .feedback a{margin-left:0}.learn .feedback p{margin:0 0 8px;flex-basis:100%}
+
+/* Badges, stamps and toasts */
+.acq-toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1000;display:flex;flex-direction:column;gap:8px;width:min(92vw,380px);pointer-events:none}
+.acq-toast{pointer-events:auto;display:flex;gap:12px;align-items:center;background:#0b1530;color:#fff;border:2px solid var(--amber,#fbbf24);border-radius:14px;padding:10px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35);text-decoration:none;opacity:0;transform:translateY(20px);transition:opacity .3s,transform .3s}
+.acq-toast.show{opacity:1;transform:none}
+.acq-toast-icon{font-size:1.8rem}
+.acq-toast strong{display:block;color:var(--amber,#fbbf24)}
+.acq-toast small{opacity:.85}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0 24px}
+.stamp{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 10px;border:2px dashed rgba(15,23,42,.2);border-radius:50% / 40%;color:inherit;text-decoration:none;opacity:.55;min-height:130px;justify-content:center}
+.stamp.got{opacity:1;border:3px double #b91c1c;color:#7f1d1d;background:#fff7f7;transform:rotate(-3deg)}
+.stamp.got:nth-child(even){transform:rotate(2deg)}
+.stamp-icon{font-size:2rem}
+.stamp small{font-size:.75rem;opacity:.8}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:12px 0 24px}
+.badge-tile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px 10px;border-radius:14px;background:#f1f5f9;opacity:.6}
+.badge-tile.got{opacity:1;background:linear-gradient(160deg,#fff8e1,#ffe8a3);box-shadow:0 4px 14px rgba(245,165,36,.25)}
+.badge-icon{font-size:2rem}
+.badge-tile small{font-size:.78rem;opacity:.8}
+.acq-toast small,.acq-toast:visited small{color:#fff}
+@media (max-width:480px){.stamps{grid-template-columns:repeat(2,1fr)}.stamp{min-height:110px;padding:10px 6px}.stamp-icon,.badge-icon{font-size:1.6rem}.badges{grid-template-columns:repeat(2,1fr)}.acq-toast{padding:8px 12px}.acq-toast-icon{font-size:1.4rem}}

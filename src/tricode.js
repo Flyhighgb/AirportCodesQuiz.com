@@ -118,7 +118,7 @@
     if (state.won) { st.wins++; st.dist[state.guesses.length - 1]++; st.streak = st.last === y ? st.streak + 1 : 1; st.last = today; st.max = Math.max(st.max, st.streak); }
     else { st.streak = 0; st.last = today; }
     store.set('tricodeStats', st);
-    if (state.won && window.ACQ && window.ACQ.award) window.ACQ.award('tricode');
+    if (state.won && window.ACQ && window.ACQ.award) { window.ACQ.award('tricode'); if (state.guesses.length <= 3) window.ACQ.award('tricode3'); }
   }
   function shareText() {
     var rows = state.guesses.map(function (g) {
