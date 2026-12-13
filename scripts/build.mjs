@@ -18,8 +18,8 @@ const ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || '';
 const ADSENSE_SLOT = process.env.ADSENSE_SLOT || '';
 const GA_ID = process.env.GA_ID || '';
 // Mobile app store links. Set APP_IOS_URL / APP_ANDROID_URL (Cloudflare Pages env vars) or edit the defaults here.
-const APP_IOS_URL = process.env.APP_IOS_URL || '';
-const APP_ANDROID_URL = process.env.APP_ANDROID_URL || '';
+const APP_IOS_URL = process.env.APP_IOS_URL || 'https://apps.apple.com/app/airport-codes-quiz/id6748875659';
+const APP_ANDROID_URL = process.env.APP_ANDROID_URL || 'https://play.google.com/store/apps/details?id=com.amateurgames1.airportcodesquiz';
 const HAS_APP = !!(APP_IOS_URL || APP_ANDROID_URL);
 const APP_IOS_ID = (APP_IOS_URL.match(/id(\d{6,})/) || [])[1] || '';
 function appCardHtml() {
