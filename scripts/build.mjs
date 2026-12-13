@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { EASY, STORIES, FAQS, WELL_KNOWN, AIRLINES } from '../src/editorial.mjs';
 import { ARTICLES } from '../src/learn.mjs';
+import { WORLD, EUROPE, US, ASIA, HUBS, DATA_YEAR } from '../src/busiest.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
@@ -123,7 +124,7 @@ ${body}
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
 <div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li></ul></div>
-<div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/busiest-airports/">Busiest airports</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
 <p class="foot-note">© ${new Date().getFullYear()} ${NAME}. Airport data from <a href="https://ourairports.com/data/" rel="nofollow">OurAirports</a> (public domain). Not affiliated with IATA or ICAO.</p>
@@ -382,13 +383,17 @@ function airportPages() {
     const sameCity = near.filter(([b, d]) => d < 80 && b.city === a.city).map(([b]) => b);
     const story = STORIES[a.iata];
     const ins = insights(a);
+    const bf = busyFacts(a);
     const cont = CONTINENTS[a.continent];
     const c = crumbs([['/', 'Home'], ['/airports/', 'Airport codes'], [`/countries/${countrySlug[a.country]}/`, a.countryName], [path, a.iata]]);
-    const answer = `${a.iata} is the IATA airport code for ${a.name} in ${place(a)}.${a.icao ? ` Its ICAO code is ${a.icao}.` : ''}`;
+    const answer = `${a.iata} is the IATA airport code for ${a.name} in ${place(a)}.${a.icao ? ` Its ICAO code is ${a.icao}.` : ''}${bf.rank ? ` It is ${bf.rank.text}${bf.rank.detail ? `, with ${bf.rank.detail}` : ''}.` : bf.us ? ` It is ${bf.us.text}.` : ''}${bf.centre ? ' ' + centreText(a, bf.centre) : ''}`;
     const faqs = [
       [`What airport is ${a.iata}?`, `${a.iata} is ${a.name}, located in ${place(a)}.`],
       ...(a.icao ? [[`What is the ICAO code for ${a.iata}?`, `The ICAO code for ${a.name} is ${a.icao}.`]] : []),
       [`What city is ${a.iata} airport in?`, `${a.iata} serves ${a.city}${a.countryName ? ', ' + a.countryName : ''}.`],
+      ...(bf.centre ? [[`How far is ${a.iata} airport from ${bf.centre.name} city centre?`, `${centreText(a, bf.centre)} Actual travel distance by road or rail is longer.`]] : []),
+      ...(bf.hubs ? [[`Which airlines are based at ${a.iata}?`, `${a.name} is a hub or home base for ${bf.hubs.length > 1 ? bf.hubs.slice(0, -1).join(', ') + ' and ' + bf.hubs[bf.hubs.length - 1] : bf.hubs[0]}.`]] : []),
+      ...(bf.rank || bf.us ? [[`How busy is ${a.iata}?`, `${a.iata} is ${(bf.rank || bf.us).text}${(bf.rank || bf.us).detail ? `, with ${(bf.rank || bf.us).detail}` : ''} (source: ${(bf.rank || bf.us).src}).${bf.rank && bf.us ? ` It is also ${bf.us.text}.` : ''}`]] : []),
       ...(story ? [[`Why is ${a.name} ${a.iata}?`, story]] : []),
       ...(sameCity.length ? [[`What other airports serve ${a.city}?`, `${a.city} is also served by ${sameCity.map(b => `${b.name} (${b.iata})`).join(', ')}.`]] : []),
     ];
@@ -418,6 +423,13 @@ ${a.region ? `<tr><th>Region</th><td>${esc(a.region)}</td></tr>` : ''}
 ${a.elev !== null ? `<tr><th>Elevation</th><td>${a.elev.toLocaleString('en-GB')} ft (${Math.round(a.elev * 0.3048).toLocaleString('en-GB')} m)</td></tr>` : ''}
 <tr><th>Airport type</th><td>${a.size === 'large' ? 'Major international airport' : 'Regional airport'} with scheduled passenger flights</td></tr>
 </table>
+${bf.rank || bf.us || bf.centre || bf.hubs ? `<section class="glance" style="margin-top:24px"><h2>${a.iata} at a glance</h2><ul class="fact-list">
+${bf.rank ? `<li>📈 <a href="${bf.rank.href}">${bf.rank.text[0].toUpperCase() + bf.rank.text.slice(1)}</a>${bf.rank.detail ? `: ${bf.rank.detail}` : ''}.</li>` : ''}
+${bf.us ? `<li>🇺🇸 <a href="${bf.us.href}">${bf.us.text[0].toUpperCase() + bf.us.text.slice(1)}</a>: ${bf.us.detail}.</li>` : ''}
+${bf.centre ? `<li>📍 ${centreText(a, bf.centre)}</li>` : ''}
+${bf.hubs ? `<li>✈️ Hub or home base for ${bf.hubs.map(n => airlineCode[n.replace(/ \(.*\)/, '')] ? `<a href="/quizzes/airline-codes/">${esc(n)} (${airlineCode[n.replace(/ \(.*\)/, '')]})</a>` : esc(n)).join(', ')}.</li>` : ''}
+${metroOf[a.iata] ? `<li>🏙️ One of ${metroOf[a.iata].aps.length} airports serving ${esc(metroOf[a.iata].city)}: <a href="${cityUrl(metroOf[a.iata])}">compare them</a>.</li>` : ''}
+</ul>${bf.rank || bf.us ? `<p class="muted" style="font-size:.85rem">Traffic figures: ${esc([bf.rank?.src, bf.us?.src].filter(Boolean).join('; '))}.</p>` : ''}</section>` : ''}
 <section class="insights" style="margin-top:24px"><h2>Decoding ${a.iata}</h2><p class="breakdown">${ins.breakdown}</p>
 ${ins.facts.length ? `<ul class="fact-list">${ins.facts.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</section>
 ${story ? `<section class="story" style="margin-top:24px"><h2>Why is it ${a.iata}?</h2><p>${esc(story)}</p></section>` : ''}
@@ -452,7 +464,7 @@ function airportIndex() {
   const body = `<div class="wrap">${c.html}<h1>Airport codes A–Z</h1>
 <p class="lede">Every one of the ${airports.length.toLocaleString('en-GB')} airports with scheduled passenger flights and an IATA code. Choose a letter, or jump to a famous code.</p>
 ${az()}
-<p><a href="/cities/">Cities with more than one airport</a> · <a href="/airport-codes-list/">Download the full list (CSV)</a></p>
+<p><a href="/busiest-airports/">Busiest airports in the world</a> · <a href="/cities/">Cities with more than one airport</a> · <a href="/airport-codes-list/">Download the full list (CSV)</a></p>
 <h2>Popular airport codes</h2><ul class="chips">${easyPool.map(a => `<li>${chip(a)}</li>`).join('')}</ul>
 <h2>Codes with a story</h2><ul class="chips">${Object.keys(STORIES).map(k => byCode[k]).filter(Boolean).map(a => `<li>${chip(a)}</li>`).join('')}</ul>
 </div>`;
@@ -578,6 +590,7 @@ ${[...SPECIAL, ...QUIZZES].map(q => `- [${q.title}](${SITE}${q.href || `/quizzes
 - [Airport codes by country](${SITE}/countries/)
 - [Airport codes by city](${SITE}/cities/): cities with more than one airport, and city codes like LON and NYC
 - [Download the airport codes list (CSV)](${SITE}/airport-codes-list/)
+- [Busiest airports in the world](${SITE}/busiest-airports/), [Europe](${SITE}/busiest-airports/europe/), [United States](${SITE}/busiest-airports/united-states/) and [Asia](${SITE}/busiest-airports/asia/), with ${DATA_YEAR} passenger figures
 - Airport pages follow the pattern ${SITE}/airports/{iata-code-lowercase}/ (for example ${SITE}/airports/lhr/)
 
 ## Guides
@@ -964,6 +977,77 @@ ${f.html}</div>`;
   write(path, layout({ path, title: `Airport Codes List: Free Download (CSV/Excel) | ${NAME}`, description: `Free download: list of ${airports.length.toLocaleString('en-GB')} airport codes with IATA, ICAO, airport name, city, country and coordinates. CSV for Excel or Google Sheets.`, body, jsonld: [ds, c.ld, f.ld] }), { priority: 0.8 });
 }
 
+// ---------- busiest airports (sourced rankings) ----------
+const CENTRES = JSON.parse(readFileSync(join(ROOT, 'data/centres.json'), 'utf8'));
+const RANKS = {};
+const addRanks = (list, key) => list.forEach(([c, n], i) => { if (byCode[c]) (RANKS[c] ||= {})[key] = { rank: i + 1, n }; });
+addRanks(WORLD, 'world'); addRanks(EUROPE, 'europe'); addRanks(US, 'us'); addRanks(ASIA, 'asia');
+const BUSY = new Set(Object.keys(RANKS));
+const nth = n => n === 1 ? '' : ord(n) + ' ';
+const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const mil = n => (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.0$/, '');
+const airlineCode = Object.fromEntries(AIRLINES.map(([c, n]) => [n.replace(/ \(.*\)/, ''), c]));
+function compass(from, to) {
+  const r = Math.PI / 180, y = Math.sin((to.lon - from.lon) * r) * Math.cos(to.lat * r);
+  const x = Math.cos(from.lat * r) * Math.sin(to.lat * r) - Math.sin(from.lat * r) * Math.cos(to.lat * r) * Math.cos((to.lon - from.lon) * r);
+  const deg = (Math.atan2(y, x) / r + 360) % 360;
+  return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(deg / 45) % 8];
+}
+function busyFacts(a) {
+  const R = RANKS[a.iata] || {};
+  const out = {};
+  if (R.world) out.rank = { text: `the ${nth(R.world.rank)}busiest airport in the world`, detail: `about ${mil(R.world.n)} million passengers in ${DATA_YEAR}`, src: 'Airports Council International (ACI)', href: '/busiest-airports/' };
+  else if (R.europe && R.europe.n) out.rank = { text: `the ${nth(R.europe.rank)}busiest airport in Europe`, detail: `about ${mil(R.europe.n)} million passengers in ${DATA_YEAR}`, src: 'airport and national statistics', href: '/busiest-airports/europe/' };
+  else if (R.asia && R.asia.n) out.rank = { text: `the ${nth(R.asia.rank)}busiest airport in Asia`, detail: `about ${mil(R.asia.n)} million passengers in ${DATA_YEAR}`, src: 'airport and national statistics', href: '/busiest-airports/asia/' };
+  else if (R.asia) out.rank = { text: `one of the 50 busiest airports in Asia`, detail: '', src: 'airport and national statistics', href: '/busiest-airports/asia/' };
+  if (R.us) out.us = { text: `the ${nth(R.us.rank)}busiest airport in the United States by passenger boardings`, detail: `${mil(R.us.n)} million boardings in ${DATA_YEAR}`, src: 'FAA preliminary data', href: '/busiest-airports/united-states/' };
+  const cc = CENTRES[a.iata];
+  if (cc) {
+    const centre = { lat: cc[1], lon: cc[2] }, d = haversine(a, centre);
+    out.centre = { name: cc[0], km: Math.round(d), mi: Math.round(d * 0.621371), dir: compass(centre, a) };
+  }
+  if (HUBS[a.iata]) out.hubs = HUBS[a.iata];
+  return out;
+}
+const centreText = (a, c) => c.km <= 3 ? `${a.iata} is right next to ${c.name}, about ${c.km} km from the centre.` : `${a.iata} is about ${c.km} km (${c.mi} miles) ${c.dir} of central ${c.name} in a straight line.`;
+
+function busiestPages() {
+  const lists = [
+    { slug: '', title: 'Busiest Airports in the World', h1: `The world's busiest airports (${DATA_YEAR})`, list: WORLD, unit: 'Passengers', src: 'Airports Council International (ACI) annual figures, as compiled on Wikipedia.', region: 'the world' },
+    { slug: 'europe', title: 'Busiest Airports in Europe', h1: `Europe's busiest airports (${DATA_YEAR})`, list: EUROPE, unit: 'Passengers', src: 'Airport operators and national statistics offices, as compiled on Wikipedia.', region: 'Europe' },
+    { slug: 'united-states', title: 'Busiest Airports in the US', h1: `The busiest airports in the United States (${DATA_YEAR})`, list: US, unit: 'Boardings', src: 'FAA preliminary enplanement (passenger boarding) data, as compiled on Wikipedia. Total passengers are roughly double the boardings.', region: 'the United States' },
+    { slug: 'asia', title: 'Busiest Airports in Asia', h1: `Asia's busiest airports (${DATA_YEAR})`, list: ASIA, unit: 'Passengers', src: 'Airport operators and national statistics, as compiled on Wikipedia. Some airports have not yet published full-year figures.', region: 'Asia' },
+  ];
+  for (const L of lists) {
+    const path = `/busiest-airports/${L.slug ? L.slug + '/' : ''}`;
+    const rows = L.list.filter(([c]) => byCode[c]);
+    const pool = rows.map(([c]) => byCode[c]);
+    const top = pool.slice(0, 3);
+    const c = crumbs([['/', 'Home'], ...(L.slug ? [['/busiest-airports/', 'Busiest airports']] : []), [path, L.title]]);
+    const answer = `The busiest airport in ${L.region} is ${top[0].name} (${top[0].iata}) with about ${mil(rows[0][1])} million ${L.unit.toLowerCase()} in ${DATA_YEAR}, followed by ${top[1].name} (${top[1].iata}) and ${top[2].name} (${top[2].iata}).`;
+    const f = faqBlock([
+      [`What is the busiest airport in ${L.region}?`, answer],
+      [`What are the codes of the busiest airports in ${L.region}?`, `The top ten are ${pool.slice(0, 10).map(a => a.iata).join(', ')}.`],
+      ['Where do these figures come from?', L.src],
+    ]);
+    const desc = `${L.title} ${DATA_YEAR}: the top ${rows.length} ranked by ${L.unit.toLowerCase()}, with airport codes. #1 is ${top[0].iata} (${top[0].city}). Play the quiz.`;
+    const body = `
+<section class="hero"><div class="wrap">${c.html.replace('class="crumbs"', 'class="crumbs" style="color:#9fb0e0"')}<div class="hero-grid">
+<div><span class="eyebrow">Rankings + quiz</span><h1>${esc(L.h1)}</h1><p class="lede">${esc(answer)}</p></div>
+<div>${quizBlock('busiest-' + (L.slug || 'world'), `${L.title} quiz`, pool)}</div></div></div></section>
+${adSlot()}<div class="wrap">
+<p class="chips-row">${lists.filter(o => o !== L).map(o => `<a class="btn btn-ghost" href="/busiest-airports/${o.slug ? o.slug + '/' : ''}">${esc(o.title)}</a>`).join(' ')}</p>
+<section class="section"><h2>Top ${rows.length}: ${esc(L.title.toLowerCase())}</h2>
+<div class="table-wrap"><table class="list-table"><thead><tr><th>#</th><th>Code</th><th>Airport</th><th>City</th><th>Country</th><th>${L.unit} (${DATA_YEAR})</th></tr></thead><tbody>
+${rows.map(([code, n], i) => { const a = byCode[code]; return `<tr><td>${i + 1}</td><td><a href="${airportUrl(a)}"><strong>${a.iata}</strong></a></td><td>${esc(a.name)}</td><td>${esc(a.city)}</td><td>${esc(a.countryName)}</td><td>${n ? n.toLocaleString('en-GB') : 'not yet published'}</td></tr>`; }).join('')}
+</tbody></table></div>
+<p class="muted">Source: ${esc(L.src)}</p></section>
+${f.html}</div>`;
+    const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: `${L.title} ${DATA_YEAR}`, itemListOrder: 'https://schema.org/ItemListOrderDescending', numberOfItems: rows.length, itemListElement: rows.map(([code], i) => ({ '@type': 'ListItem', position: i + 1, name: byCode[code].name, url: SITE + airportUrl(byCode[code]) })) };
+    write(path, layout({ path, title: `${L.title} ${DATA_YEAR}: Top ${rows.length} with Codes | ${NAME}`.length <= 65 ? `${L.title} ${DATA_YEAR}: Top ${rows.length} with Codes | ${NAME}` : `${L.title} ${DATA_YEAR}: Top ${rows.length} with Codes`, description: desc, body, jsonld: [ld, c.ld, f.ld, quizLd(`${L.title} quiz`, desc, path, pool, 'Intermediate')] }), { priority: 0.9 });
+  }
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -987,6 +1071,7 @@ embedPages();
 airportIndex();
 cityPages();
 dataPage();
+busiestPages();
 airportPages();
 learnPages();
 staticPages();
