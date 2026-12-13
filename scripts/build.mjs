@@ -208,6 +208,31 @@ const QUIZZES = [
   }),
 ];
 
+// ---------- Themed packs ----------
+const codesPool = s => s.split(/\s+/).filter(Boolean).map(c => byCode[c]).filter(Boolean);
+const FUNNY = [['SUX', 'sucks'], ['BOO', 'boo!'], ['FAT', 'fat'], ['EAT', 'eat'], ['PIE', 'pie'], ['YUM', 'yum'], ['FUN', 'fun'], ['DAD', 'dad'], ['CAT', 'cat'], ['DOG', 'dog'], ['HOG', 'hog'], ['POP', 'pop'], ['PEE', 'pee'], ['DUD', 'dud'], ['GUM', 'gum'], ['BOB', 'Bob'], ['HOT', 'hot'], ['SIN', 'sin'], ['DIE', 'die'], ['MAD', 'mad'], ['BUD', 'bud'], ['ART', 'art'], ['DUB', 'dub'], ['BED', 'bed'], ['ZAG', 'zig-zag'], ['BOS', 'boss'], ['ORK', 'orc']].filter(([c]) => byCode[c]);
+const PACKS = [
+  { slug: 'holiday-airports', pack: true, title: 'Holiday Airport Codes Quiz: Beach and Sun Hotspots', badge: 'easy', emoji: '🏖️', blurb: 'PMI, AGP, FAO, CUN, DPS… the codes on your holiday boarding pass.', level: 'Beginner',
+    pool: codesPool('PMI AGP ALC FAO TFS LPA ACE FUE IBZ MAH HER RHO CFU KGS ZTH JTR JMK DLM AYT BJV LCA PFO MLA NCE SPU DBV TIV OLB CAG CTA NAP PSA CUN PUJ MBJ SJD PVR HNL OGG DPS HKT USM KBV MLE MRU SEZ DXB BKK CMB GOI ZNZ HRG SSH RAK BGI ANU UVF NAS'),
+    intro: 'Mallorca is PMI, Malaga is AGP and Faro is FAO. Test yourself on the codes of the most popular beach and sun destinations, from the Canaries and the Greek islands to Cancún, Bali and the Maldives.' },
+  { slug: 'ski-airports', pack: true, title: 'Ski Airport Codes Quiz: Gateways to the Slopes', badge: 'medium', emoji: '⛷️', blurb: 'GVA, INN, SZG, EGE, ASE… the airports skiers fly into.', level: 'Intermediate',
+    pool: codesPool('GVA SZG INN GNB CMF TRN BZO EGE ASE HDN JAC SUN MTJ BZN SLC RNO YYC YLW CTS ZQN'),
+    intro: 'Geneva (GVA) for the French Alps, Innsbruck (INN) and Salzburg (SZG) for Austria, Eagle (EGE) for Vail and Aspen (ASE) for, well, Aspen. How many ski gateway codes do you know?' },
+  { slug: 'island-airports', pack: true, title: 'Island Airport Codes Quiz', badge: 'medium', emoji: '🏝️', blurb: 'From SXM and SBH to BOB and RAR: airports on islands.', level: 'Intermediate',
+    pool: codesPool('SXM SBH MLE PPT BOB HNL OGG KOA LIH JTR JMK MLA IBZ MAH TFS LPA PDL FNC KEF GUM NAN RAR SEZ MRU ZNZ DPS LGK USM HKT BDA NAS GCM AUA CUR BGI ANU UVF STT SJU PMI CFU RUN'),
+    intro: 'Island airports, from Caribbean favourites like Sint Maarten (SXM) and St Barts (SBH) to Bora Bora (BOB), Rarotonga (RAR) and the Azores (PDL).' },
+  { slug: 'airline-hubs', pack: true, title: 'Airline Hub Airport Codes Quiz', badge: 'medium', emoji: '🛬', blurb: 'The home bases of the world\'s big airlines: ATL, DXB, IST, DOH…', level: 'Intermediate',
+    pool: Object.keys(HUBS).map(c => byCode[c]).filter(Boolean),
+    intro: 'Every airport in this quiz is a main base for a major airline: Delta at ATL, Emirates at DXB, Turkish Airlines at IST, Qatar Airways at DOH. Name the airport behind each hub code.',
+    extra: () => `<section class="section"><h2>Which airlines are based where?</h2><div class="table-wrap"><table class="list-table"><thead><tr><th>Code</th><th>Airport</th><th>Main airlines</th></tr></thead><tbody>${Object.entries(HUBS).filter(([c]) => byCode[c]).map(([c, al]) => `<tr><td><a class="code-chip" href="${airportUrl(byCode[c])}">${c}</a></td><td>${esc(byCode[c].name)}</td><td>${esc(al.join(', '))}</td></tr>`).join('')}</tbody></table></div></section>` },
+  { slug: 'funny-airport-codes', pack: true, title: 'Funny Airport Codes Quiz: Codes That Spell Words', badge: 'easy', emoji: '😂', blurb: 'SUX, BOO, FAT, PIE, YUM… real airport codes that spell words.', level: 'Beginner',
+    pool: FUNNY.map(([c]) => byCode[c]),
+    intro: 'Sioux City really is SUX, Bodø is BOO and Fresno is FAT. Every code here is a real airport code that spells a word. Can you match them to the right airport?',
+    extra: () => `<section class="section"><h2>Real airport codes that spell words</h2><div class="table-wrap"><table class="list-table"><thead><tr><th>Code</th><th>Reads as</th><th>Airport</th></tr></thead><tbody>${FUNNY.map(([c, w]) => `<tr><td><a class="code-chip" href="${airportUrl(byCode[c])}">${c}</a></td><td>${esc(w)}</td><td>${esc(byCode[c].name)}, ${esc(byCode[c].countryName)}</td></tr>`).join('')}</tbody></table></div>
+<p>Sioux City is the best-known case: the airport once asked to change SUX, then embraced it and now sells "Fly SUX" merchandise. For codes with a history rather than a pun, try the <a href="/quizzes/tricky/">tricky codes quiz</a>.</p></section>` },
+];
+QUIZZES.push(...PACKS);
+
 // ---------- pages ----------
 function quizPage(q) {
   const path = `/quizzes/${q.slug}/`;
@@ -219,7 +244,7 @@ function quizPage(q) {
     ['How is the score calculated?', 'Each correct answer earns 100 points, plus up to 50 for speed, a bonus for answer streaks, and 50 extra in typed mode.'],
   ];
   const f = faqBlock(faqs);
-  const others = QUIZZES.filter(o => o.slug !== q.slug).slice(0, 6);
+  const others = (q.pack ? QUIZZES.filter(o => o.pack && o.slug !== q.slug).concat(QUIZZES.slice(0, 2)) : QUIZZES.filter(o => o.slug !== q.slug)).slice(0, 6);
   const body = `
 <section class="hero"><div class="wrap">
 ${c.html.replace('class="crumbs"', 'class="crumbs" style="color:#9fb0e0"')}
@@ -235,11 +260,12 @@ ${adSlot()}
 ${studyTable(q.pool)}
 ${q.pool.length > 400 ? `<p class="muted">Showing 400 of ${q.pool.length.toLocaleString('en-GB')} airports. Browse every code in the <a href="/airports/">A–Z list</a>.</p>` : ''}
 </section>
+${q.extra ? q.extra() : ''}
 ${f.html}
 <section class="section"><h2>More quizzes</h2><div class="cards">${others.map(quizCard).join('')}</div></section>
 </div>`;
   const short = q.title.replace(/:.*/, '');
-  write(path, layout({ path, title: q.slug === 'tricky' ? q.title : `${short}: Free Online Quiz | ${NAME}`, description: desc, body, jsonld: [quizLd(q.title, desc, path, q.pool, q.level), c.ld, f.ld] }), { priority: 0.9 });
+  write(path, layout({ path, title: (q.slug === 'tricky' || q.slug === 'funny-airport-codes') ? q.title : `${short}: Free Online Quiz | ${NAME}`, description: desc, body, jsonld: [quizLd(q.title, desc, path, q.pool, q.level), c.ld, f.ld] }), { priority: 0.9 });
 }
 
 function quizCard(q) {
@@ -319,7 +345,8 @@ function quizzesHub() {
 <h1>Airport codes quizzes</h1>
 <p class="lede">Every quiz is free, has three game modes and draws 10 random questions, so no two rounds are the same.</p>
 <h2>Game modes</h2><div class="cards">${SPECIAL.map(quizCard).join('')}</div>
-<h2>By difficulty</h2><div class="cards">${QUIZZES.filter(q => !q.continent && q.slug !== 'world').map(quizCard).join('')}</div>
+<h2>By difficulty</h2><div class="cards">${QUIZZES.filter(q => !q.continent && !q.pack && q.slug !== 'world').map(quizCard).join('')}</div>
+<h2>Themed packs</h2><div class="cards">${PACKS.map(quizCard).join('')}</div>
 <h2>By region</h2><div class="cards">${QUIZZES.filter(q => q.continent || q.slug === 'world').map(quizCard).join('')}</div>
 ${adSlot()}
 <h2>By country</h2><p>Every country page has its own quiz and a full list of codes.</p>
