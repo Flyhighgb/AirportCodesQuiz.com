@@ -30,7 +30,7 @@ function appCardHtml() {
 }
 const TODAY = new Date().toISOString().slice(0, 10);
 // Cache-busting version for CSS/JS, so returning visitors never get stale styles.
-const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js', 'src/learn.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
+const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js', 'src/learn.js', 'src/sprint.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
 
 const airports = JSON.parse(readFileSync(join(ROOT, 'data/airports.json'), 'utf8'));
 const byCode = Object.fromEntries(airports.map(a => [a.iata, a]));
@@ -773,6 +773,8 @@ const mapPool = [...new Set([...EASY, ...WELL_KNOWN])].map(c => byCode[c]).filte
 const SPECIAL = [
   { slug: 'tricode', href: '/daily/tricode/', title: 'Tricode: Daily Puzzle', badge: 'easy', emoji: '🟩', blurb: 'Guess the hidden airport code in 6 tries. New every day.' },
   { slug: 'learn', href: '/practice/', title: 'Learn Mode', badge: 'easy', emoji: '🧠', blurb: 'Spaced repetition: codes you miss come back until they stick.' },
+  { slug: 'pilot-mode', href: '/quizzes/pilot-mode/', title: 'Pilot Mode', badge: 'hard', emoji: '👨‍✈️', blurb: '60 seconds of ICAO codes. Wrong answers cost 3 seconds.' },
+  { slug: 'cabin-crew-mode', href: '/quizzes/cabin-crew-mode/', title: 'Cabin Crew Mode', badge: 'medium', emoji: '💺', blurb: 'How many airport codes can you name in 60 seconds?' },
   { slug: 'map', href: '/quizzes/map/', title: 'Airport Map Quiz', badge: 'medium', emoji: '🗺️', blurb: 'See a code, click where it is on the world map. Closer = more points.' },
   { slug: 'airline-codes', href: '/quizzes/airline-codes/', title: 'Airline Codes Quiz', badge: 'medium', emoji: '🛩️', blurb: `BA, LH, EK, QF… ${AIRLINES.length} two-letter airline codes.` },
   { slug: 'icao-codes', href: '/quizzes/icao-codes/', title: 'ICAO Airport Codes Quiz', badge: 'hard', emoji: '📡', blurb: 'The four-letter codes pilots use: EGLL, KJFK, RJTT…' },
@@ -1161,6 +1163,44 @@ ${f.html}</div>`;
   write(path, layout({ path, title: `Your Passport: Badges and Stamps | ${NAME}`, description: 'Collect passport stamps for every continent, country and US state you master, and unlock badges as you play free airport code quizzes.', body, jsonld: [c.ld, f.ld] }), { priority: 0.5 });
 }
 
+// ---------- Sprint modes (pilot / cabin crew) ----------
+function sprintPages() {
+  const deck = [...new Set([...EASY, ...WORLD.map(x => x[0]), ...WELL_KNOWN, ...EUROPE.slice(0, 60).map(x => x[0]), ...US.slice(0, 50).map(x => x[0]), ...ASIA.slice(0, 50).map(x => x[0])])].map(c => byCode[c]).filter(Boolean);
+  const short = a => a.city.split(/[\/(,]/)[0].trim();
+  const modes = [
+    { slug: 'pilot-mode', id: 'pilot', label: 'Pilot mode', codeName: 'four-letter ICAO code', headline: 'Pilot mode: ICAO codes against the clock', badge: 'pilot', badgeAt: 20,
+      pool: deck.filter(a => a.icao && /^[A-Z]{4}$/.test(a.icao)).map(a => [a.icao, a.name, short(a), a.countryName]),
+      ranks: [[0, 'Student pilot'], [8, 'First Officer'], [14, 'Captain'], [20, 'Senior Captain'], [28, 'Chief Pilot']],
+      title: 'Pilot Mode: Timed ICAO Airport Codes Quiz', h1: 'Pilot mode 👨‍✈️', eyebrow: 'Hard · 60-second sprint',
+      lede: 'Pilots and air traffic control use four-letter ICAO codes: EGLL for Heathrow, KJFK for New York JFK, OMDB for Dubai. You have 60 seconds to name as many as you can. Wrong answers cost 3 seconds.',
+      faqs: [['What is pilot mode?', 'A 60-second timed quiz on four-letter ICAO airport codes, the codes used in flight plans and by air traffic control. Each right answer scores a point and each wrong answer takes 3 seconds off the clock.'],
+        ['What is a good score in pilot mode?', 'Under 8 is Student pilot, 8 or more is First Officer, 14 or more is Captain, 20 or more is Senior Captain and earns the Captain badge, and 28 or more is Chief Pilot.'],
+        ['How are ICAO codes different from IATA codes?', 'IATA codes have three letters and appear on tickets and bag tags. ICAO codes have four letters, and the first letter usually shows the region: E for northern Europe, K for the contiguous United States, O for the Middle East.']] },
+    { slug: 'cabin-crew-mode', id: 'crew', label: 'Cabin crew mode', codeName: 'three-letter airport code', headline: 'Cabin crew mode: airport codes against the clock', badge: 'crew', badgeAt: 25,
+      pool: deck.map(a => [a.iata, a.name, short(a), a.countryName]),
+      ranks: [[0, 'Trainee crew'], [10, 'Cabin crew'], [18, 'Senior cabin crew'], [25, 'Purser'], [32, 'Cabin services director']],
+      title: 'Cabin Crew Mode: Timed Airport Codes Quiz', h1: 'Cabin crew mode 💺', eyebrow: '60-second sprint',
+      lede: 'Cabin crew read airport codes on every roster, bag tag and boarding pass. How many three-letter codes can you name in 60 seconds? Wrong answers cost 3 seconds.',
+      faqs: [['What is cabin crew mode?', 'A 60-second timed quiz on the three-letter IATA codes of the world\'s busiest and best-known airports. Each right answer scores a point and each wrong answer takes 3 seconds off the clock.'],
+        ['What is a good score in cabin crew mode?', 'Under 10 is Trainee crew, 10 or more is Cabin crew, 18 or more is Senior cabin crew, 25 or more is Purser and earns the Senior crew badge, and 32 or more is Cabin services director.'],
+        ['Do cabin crew need to know airport codes?', 'Yes. Rosters, boarding passes and bag tags all use three-letter airport codes, and many airline training courses test the codes of the airline\'s destinations.']] },
+  ];
+  for (const m of modes) {
+    const path = `/quizzes/${m.slug}/`;
+    const c = crumbs([['/', 'Home'], ['/quizzes/', 'Quizzes'], [path, m.label]]);
+    const f = faqBlock(m.faqs);
+    const widget = `<div class="sprint-wrap quiz" data-sprint><script type="application/json">${jsonScript({ id: m.id, label: m.label, codeName: m.codeName, headline: m.headline, badge: m.badge, badgeAt: m.badgeAt, ranks: m.ranks, pool: m.pool })}</script><noscript><p>This game needs JavaScript.</p></noscript></div>`;
+    const other = modes.find(o => o !== m);
+    const body = `${specialHero(c, m.eyebrow, m.h1, `<p class="lede">${m.lede}</p><p class="lede">${m.pool.length} airports · 60 seconds · ${m.ranks.length} ranks to earn</p>`, widget)}
+${adSlot()}
+<div class="wrap">
+<section class="section"><h2>Ranks</h2><ul class="chips">${m.ranks.map(([n, r]) => `<li><span>${esc(r)} <span class="muted">(${n}+)</span></span></li>`).join('')}</ul>
+<p>Want to practise first? Try the ${m.id === 'pilot' ? '<a href="/quizzes/icao-codes/">ICAO codes quiz</a>' : '<a href="/quizzes/easy/">easy quiz</a>'} without a timer, or drill the codes you miss in <a href="/practice/">Learn mode</a>. Then try <a href="/quizzes/${other.slug}/">${other.label.toLowerCase()}</a>.</p></section>
+${f.html}</div>`;
+    write(path, layout({ path, title: `${m.title} | ${NAME}`.length <= 65 ? `${m.title} | ${NAME}` : m.title, description: `${m.lede.split('. ').slice(-2).join('. ')}`.slice(0, 155), body, jsonld: [c.ld, f.ld, quizLd(m.title, m.lede, path, [], m.id === 'pilot' ? 'Advanced' : 'Intermediate')], scripts: ['/sprint.js'] }), { priority: 0.8 });
+  }
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -1170,6 +1210,7 @@ copyFileSync(join(ROOT, 'src/quiz.js'), join(OUT, 'quiz.js'));
 copyFileSync(join(ROOT, 'src/map.js'), join(OUT, 'map.js'));
 copyFileSync(join(ROOT, 'src/tricode.js'), join(OUT, 'tricode.js'));
 copyFileSync(join(ROOT, 'src/learn.js'), join(OUT, 'learn.js'));
+copyFileSync(join(ROOT, 'src/sprint.js'), join(OUT, 'sprint.js'));
 
 homePage();
 dailyPage();
@@ -1190,6 +1231,7 @@ busiestPages();
 tricodePage();
 learnPage();
 passportPage();
+sprintPages();
 airportPages();
 learnPages();
 staticPages();
