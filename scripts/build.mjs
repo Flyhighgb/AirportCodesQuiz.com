@@ -30,7 +30,7 @@ function appCardHtml() {
 }
 const TODAY = new Date().toISOString().slice(0, 10);
 // Cache-busting version for CSS/JS, so returning visitors never get stale styles.
-const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
+const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
 
 const airports = JSON.parse(readFileSync(join(ROOT, 'data/airports.json'), 'utf8'));
 const byCode = Object.fromEntries(airports.map(a => [a.iata, a]));
@@ -136,7 +136,7 @@ ${body}
 <div class="foot-grid">
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
-<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
+<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
 <div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/busiest-airports/">Busiest airports</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
@@ -302,7 +302,8 @@ function dailyPage() {
 </div></div></section>
 ${adSlot()}
 <div class="wrap">
-<p style="margin-top:20px"><a href="/daily/archive/">Missed a day? Play past challenges →</a></p>
+<p style="margin-top:20px"><a href="/daily/tricode/">🟩 Also try today's Tricode puzzle: guess the code in 6 tries →</a></p>
+<p><a href="/daily/archive/">Missed a day? Play past challenges →</a></p>
 ${appCardHtml()}
 <section class="section"><h2>Warm up first</h2><div class="cards">${QUIZZES.slice(0, 4).map(quizCard).join('')}</div></section>
 ${f.html}</div>`;
@@ -743,6 +744,7 @@ const icaoRows = icaoPool.map(a => [a.icao, a.name, a.city, a.countryName, 0, ai
 const airlineRows = AIRLINES.map(([code, airline, country]) => [code, country, airline, country, 0, '']);
 const mapPool = [...new Set([...EASY, ...WELL_KNOWN])].map(c => byCode[c]).filter(Boolean);
 const SPECIAL = [
+  { slug: 'tricode', href: '/daily/tricode/', title: 'Tricode: Daily Puzzle', badge: 'easy', emoji: '🟩', blurb: 'Guess the hidden airport code in 6 tries. New every day.' },
   { slug: 'map', href: '/quizzes/map/', title: 'Airport Map Quiz', badge: 'medium', emoji: '🗺️', blurb: 'See a code, click where it is on the world map. Closer = more points.' },
   { slug: 'airline-codes', href: '/quizzes/airline-codes/', title: 'Airline Codes Quiz', badge: 'medium', emoji: '🛩️', blurb: `BA, LH, EK, QF… ${AIRLINES.length} two-letter airline codes.` },
   { slug: 'icao-codes', href: '/quizzes/icao-codes/', title: 'ICAO Airport Codes Quiz', badge: 'hard', emoji: '📡', blurb: 'The four-letter codes pilots use: EGLL, KJFK, RJTT…' },
@@ -1063,6 +1065,31 @@ ${f.html}</div>`;
   }
 }
 
+// ---------- Tricode daily puzzle ----------
+function tricodePage() {
+  const db = {};
+  for (const a of airports) db[a.iata] = [a.lat, a.lon, a.name, a.city.split(/[\/(]/)[0].trim(), a.countryName, a.continent];
+  writeFileSync(join(OUT, 'codes-db.json'), JSON.stringify(db));
+  const answers = pick([...new Set([...EASY, ...WELL_KNOWN, ...WORLD.map(x => x[0]), ...EUROPE.slice(0, 40).map(x => x[0]), ...US.slice(0, 30).map(x => x[0]), ...ASIA.slice(0, 30).map(x => x[0])])].filter(c => byCode[c]), 9999, 20261213);
+  const path = '/daily/tricode/';
+  const c = crumbs([['/', 'Home'], ['/daily/', 'Daily Challenge'], [path, 'Tricode']]);
+  const f = faqBlock([
+    ['How do you play Tricode?', 'Guess the hidden three-letter airport code in six tries. Each guess must be a real airport code. Green means the right letter in the right place, yellow means the letter is in the code but in another place, and grey means it is not in the code. Each guess also shows how far that airport is from the answer and in which direction.'],
+    ['Is there a new Tricode every day?', 'Yes. A new puzzle starts every day at midnight UTC, and everyone gets the same code.'],
+    ['Are there hints?', 'After three guesses you see the continent of the answer, and after five guesses you see the country.'],
+    ['Is Tricode like Wordle?', 'It works in a similar way, but with airport codes, and every guess also gives a distance and direction clue, so geography helps as much as spelling.'],
+  ]);
+  const body = `<div class="wrap narrow">${c.html}
+<div class="tc-wrap"><h1>Tricode <span class="badge">Daily puzzle</span></h1>
+<p class="lede">Guess today's airport code in 6 tries. 🟩 right letter, right place · 🟨 right letter, wrong place · each guess shows distance and direction to the answer.</p>
+<div class="tricode" data-tricode><script type="application/json">${jsonScript({ a: Buffer.from(answers.join('')).toString('base64'), db: `/codes-db.json?v=${V}` })}</script><noscript><p>Tricode needs JavaScript.</p></noscript></div></div>
+${adSlot()}
+${f.html}
+<section class="section"><h2>More daily games</h2><div class="cards"><a class="card" href="/daily/"><span class="emoji">📅</span><h3>Daily Challenge</h3><p>10 codes, same for everyone</p></a><a class="card" href="/quizzes/map/"><span class="emoji">🗺️</span><h3>Map quiz</h3><p>Click where the airport is</p></a></div></section></div>`;
+  const app = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Tricode: daily airport code puzzle', applicationCategory: 'GameApplication', operatingSystem: 'Any', url: SITE + path, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } };
+  write(path, layout({ path, title: `Tricode: Daily Airport Code Puzzle (Like Wordle) | ${NAME}`.length <= 65 ? `Tricode: Daily Airport Code Puzzle (Like Wordle) | ${NAME}` : 'Tricode: Daily Airport Code Puzzle, Like Wordle', description: 'Guess the hidden airport code in 6 tries. A free daily puzzle like Wordle, with distance and direction clues. New code every day.', body, jsonld: [app, c.ld, f.ld], scripts: ['/tricode.js'] }), { priority: 0.9 });
+}
+
 // ---------- run ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -1070,6 +1097,7 @@ for (const f of readdirSync(join(ROOT, 'public'))) copyFileSync(join(ROOT, 'publ
 copyFileSync(join(ROOT, 'src/styles.css'), join(OUT, 'styles.css'));
 copyFileSync(join(ROOT, 'src/quiz.js'), join(OUT, 'quiz.js'));
 copyFileSync(join(ROOT, 'src/map.js'), join(OUT, 'map.js'));
+copyFileSync(join(ROOT, 'src/tricode.js'), join(OUT, 'tricode.js'));
 
 homePage();
 dailyPage();
@@ -1087,6 +1115,7 @@ airportIndex();
 cityPages();
 dataPage();
 busiestPages();
+tricodePage();
 airportPages();
 learnPages();
 staticPages();

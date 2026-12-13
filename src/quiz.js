@@ -149,6 +149,18 @@
     type: { label: 'Type the code', hint: 'No options. Expert mode.' }
   };
 
+  // Head-to-head: ?c=seed.mode.score.correct.name replays the same questions.
+  function readChallenge() {
+    var m = /[?&]c=([^&#]+)/.exec(location.search);
+    if (!m) return null;
+    var p = decodeURIComponent(m[1]).split('.');
+    var seed = parseInt(p[0], 36), score = parseInt(p[2], 10), correct = parseInt(p[3], 10);
+    if (!seed || !MODES[p[1]] || isNaN(score)) return null;
+    return { seed: seed, mode: p[1], score: score, correct: correct || 0, name: (p.slice(4).join('.') || 'A friend').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 16) || 'A friend' };
+  }
+  var CHALLENGE = readChallenge();
+  var challengeUsed = false;
+
   function Quiz(root) {
     var data = JSON.parse(root.querySelector('script[type="application/json"]').textContent);
     this.root = root;
@@ -159,6 +171,7 @@
     this.archive = data.daily && this.date !== utcDay();
     this.count = Math.min(data.count || 10, this.pool.length);
     this.mode = data.daily ? 'c2a' : store.get('mode', 'c2a');
+    if (!data.daily && CHALLENGE && !challengeUsed) { challengeUsed = true; this.challenge = CHALLENGE; this.mode = CHALLENGE.mode; }
     this.stage = el('div', { class: 'quiz-stage', 'aria-live': 'polite' });
     root.appendChild(this.stage);
     if (data.daily) this.dailyIntro(); else this.intro();
@@ -179,6 +192,8 @@
       }, [el('strong', { text: MODES[m].label }), el('small', { text: MODES[m].hint })]);
       modes.appendChild(b);
     });
+    var ch = this.challenge;
+    if (ch) modes = el('p', { class: 'challenge-banner' }, [el('strong', { text: '🏁 ' + ch.name + ' challenged you!' }), el('span', { text: ' They scored ' + ch.score + ' points (' + ch.correct + '/' + this.count + ') in ' + MODES[ch.mode].label + ' mode. Same questions, can you beat them?' })]);
     this.stage.appendChild(el('div', { class: 'quiz-intro' }, [
       tiles(this.pool[Math.floor(Math.random() * this.pool.length)].iata, 'tiles-lg'),
       el('p', { class: 'quiz-meta', text: this.count + ' questions · ' + this.pool.length.toLocaleString() + ' airports in this quiz' + (best !== null ? ' · Your best: ' + best + ' pts' : '') }),
@@ -208,7 +223,10 @@
     if (this.data.daily) {
       var seed = parseInt(this.date.replace(/-/g, ''), 10);
       rnd = mulberry32(seed * 2654435761 % 4294967296);
-    } else rnd = Math.random;
+    } else {
+      this.seed = this.challenge ? this.challenge.seed : (Math.floor(Math.random() * 2147483646) + 1);
+      rnd = mulberry32(this.seed);
+    }
     this.rnd = rnd;
     if (this.data.daily) {
       // Daily: start with well-known hubs, then get harder.
@@ -352,6 +370,19 @@
     return title + '\n' + grid + ' ' + this.correct + '/' + this.count + ' · ' + this.score + ' pts\n' + location.origin + location.pathname + (this.archive ? '?date=' + this.date : '');
   };
 
+  Quiz.prototype.challengeLink = function (btn) {
+    var name = store.get('lbName', '');
+    if (!name) {
+      name = (window.prompt('Your name for the challenge (optional):', '') || '').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 16);
+      if (name) store.set('lbName', name);
+    }
+    var code = [this.seed.toString(36), this.mode, this.score, this.correct, name || 'A friend'].join('.');
+    var url = location.origin + location.pathname + '?c=' + encodeURIComponent(code);
+    var text = (name || 'I') + ' scored ' + this.score + ' points (' + this.correct + '/' + this.count + ') on ' + this.data.title + '. Same ' + this.count + ' questions. Can you beat it? ✈\n' + url;
+    if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { btn.textContent = 'Link copied ✓'; });
+  };
+
   Quiz.prototype.share = function (btn) {
     var text = this.shareText();
     if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
@@ -418,9 +449,18 @@
     countUp(scoreNode, this.score, ' points' + (this.bestStreak > 2 ? ' · best streak ' + this.bestStreak + ' 🔥' : ''));
     sound('done');
     if (pct === 1 || newBest) setTimeout(function () { confetti(box, 70); }, 300);
+    if (this.challenge) {
+      var diff = this.score - this.challenge.score;
+      box.insertBefore(el('p', { class: 'challenge-result ' + (diff > 0 ? 'win' : diff < 0 ? 'lose' : 'tie'), text: diff > 0 ? '🏆 You beat ' + this.challenge.name + ' by ' + diff + ' points!' : diff < 0 ? this.challenge.name + ' wins by ' + (-diff) + ' points. Rematch?' : 'It\'s a tie with ' + this.challenge.name + '!' }), box.firstChild);
+      if (diff > 0) { var won = store.get('challengeWins', 0) + 1; store.set('challengeWins', won); if (window.ACQ && window.ACQ.award) window.ACQ.award('challenger'); }
+    }
     var actions = el('div', { class: 'actions' });
     var shareBtn = el('button', { type: 'button', class: 'btn btn-primary', text: 'Share score', onclick: function () { self.share(shareBtn); } });
     actions.appendChild(shareBtn);
+    if (!this.data.daily && this.seed) {
+      var chBtn = el('button', { type: 'button', class: 'btn btn-ghost', text: '⚔️ Challenge a friend', onclick: function () { self.challengeLink(chBtn); } });
+      actions.appendChild(chBtn);
+    }
     if (!this.data.daily) actions.appendChild(el('button', { type: 'button', class: 'btn btn-ghost', text: 'Play again', onclick: function () { self.start(); } }));
     box.appendChild(actions);
     if (missed.length) {
