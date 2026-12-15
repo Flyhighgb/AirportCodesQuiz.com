@@ -275,15 +275,18 @@ function quizCard(q) {
 function homePage() {
   const path = '/';
   const board = EASY.slice(0, 7).map(c => byCode[c]).map(a => `<div class="board-row"><a class="c" href="${airportUrl(a)}">${a.iata}</a><span>${esc(a.city)}</span><span class="s">ON TIME</span></div>`).join('');
-  const f = faqBlock(FAQS.slice(0, 5));
+  const f = faqBlock([[
+    'What is the IATA airport codes quiz?',
+    `It is a free online quiz on the three-letter IATA airport codes printed on boarding passes and bag tags, such as LHR for London Heathrow and JFK for New York. You see a code and pick or type the airport, or the other way round. It covers ${airports.length.toLocaleString('en-GB')} airports, with a Daily Challenge, quizzes by difficulty and region, and a US airport codes quiz for every state.`,
+  ], ...FAQS.slice(0, 5)]);
   const storyChips = Object.keys(STORIES).slice(0, 18).map(c => byCode[c]).filter(Boolean).map(a => `<li>${chip(a)}</li>`).join('');
-  const desc = `Free airport codes quiz with ${plural(airports.length, 'airport')}. Play the Daily Challenge, quizzes by region and difficulty, and look up any IATA airport code.`;
+  const desc = `Free IATA airport codes quiz with ${plural(airports.length, 'airport')}. Play the Daily Challenge, US airport codes and world quizzes by region and difficulty, and look up any code.`;
   const body = `
 <section class="hero"><div class="wrap hero-grid">
 <div>
 <span class="eyebrow">Free · No sign-up · ${airports.length.toLocaleString('en-GB')} airports</span>
 <h1>How well do you know your airport codes?</h1>
-<p class="lede">LHR, JFK, ORD, YYZ… Test yourself with the internet's most complete airport codes quiz. Play the Daily Challenge, pick a region, or look up the story behind any code.</p>
+<p class="lede">LHR, JFK, ORD, YYZ… Test yourself with the internet's most complete IATA airport codes quiz. Play the Daily Challenge, pick a region, or look up the story behind any code.</p>
 <div class="btn-row"><a class="btn btn-primary btn-lg" href="/daily/">Play today's challenge</a><a class="btn btn-ghost btn-lg" style="color:#fff;border-color:#3a4f8f" href="/quizzes/">Browse quizzes</a></div>
 <div class="board" style="margin-top:28px" aria-label="Popular airport codes"><div class="board-row head"><span>CODE</span><span>DESTINATION</span><span class="s">STATUS</span></div>${board}</div>
 </div>
@@ -296,7 +299,7 @@ function homePage() {
 <div class="stat"><strong>${QUIZZES.length + SPECIAL.length - 1 + bigStates.length}</strong><span>quizzes</span></div>
 <div class="stat"><strong>1</strong><span>new challenge every day</span></div>
 </div>
-<section class="section"><h2>Pick your quiz</h2><p>By difficulty, by region, or the codes that make no sense at all.</p>
+<section class="section"><h2>Pick your quiz</h2><p>By difficulty, by region, or the codes that make no sense at all. In the US? Try the <a href="/countries/united-states/">US airport codes quiz</a> or a <a href="/quizzes/#states">quiz for your state</a>.</p>
 <div class="cards">${[...SPECIAL, ...QUIZZES].map(quizCard).join('')}</div></section>
 ${adSlot()}
 <section class="section"><h2>Codes with a story</h2><p>Why is Chicago ORD and Orlando MCO? Tap a code to find out.</p><ul class="chips">${storyChips}</ul></section>
@@ -308,7 +311,7 @@ ${appCardHtml()}
 ${f.html}
 </div>`;
   const org = { '@context': 'https://schema.org', '@type': 'Organization', name: NAME, url: SITE + '/', logo: SITE + '/apple-touch-icon.png' };
-  write(path, layout({ path, title: 'Airport Codes Quiz: Test Your Knowledge of IATA Airport Codes', description: desc, body, jsonld: [org, quizLd('Airport Codes Quiz', desc, path, easyPool, 'Beginner'), f.ld] }), { priority: 1.0 });
+  write(path, layout({ path, title: 'Airport Codes Quiz: Test Your Knowledge of IATA Airport Codes', description: desc, body, jsonld: [org, quizLd('IATA Airport Codes Quiz', desc, path, easyPool, 'Beginner'), f.ld] }), { priority: 1.0 });
 }
 
 function dailyPage() {
@@ -343,7 +346,7 @@ function quizzesHub() {
   const bigCountries = Object.entries(airports.reduce((m, a) => (m[a.country] = (m[a.country] || 0) + 1, m), {})).sort((x, y) => y[1] - x[1]).slice(0, 24);
   const body = `<div class="wrap">${c.html}
 <h1>Airport codes quizzes</h1>
-<p class="lede">Every quiz is free, has three game modes and draws 10 random questions, so no two rounds are the same.</p>
+<p class="lede">Every IATA airport codes quiz here is free, has three game modes and draws 10 random questions, so no two rounds are the same. Looking for the US? Start with the <a href="/countries/united-states/">US airport codes quiz</a> or pick a state below.</p>
 <h2>Game modes</h2><div class="cards">${SPECIAL.map(quizCard).join('')}</div>
 <h2>By difficulty</h2><div class="cards">${QUIZZES.filter(q => !q.continent && !q.pack && q.slug !== 'world').map(quizCard).join('')}</div>
 <h2>Themed packs</h2><div class="cards">${PACKS.map(quizCard).join('')}</div>
@@ -352,11 +355,11 @@ ${adSlot()}
 <h2>By country</h2><p>Every country page has its own quiz and a full list of codes.</p>
 <ul class="chips">${bigCountries.map(([cc, n]) => `<li><a href="/countries/${countrySlug[cc]}/">${esc(byCountry[cc][0].countryName)} <span class="muted">(${n})</span></a></li>`).join('')}</ul>
 <p><a href="/countries/">See all countries →</a></p>
-<h2 id="states">By US state</h2>${stateChips()}
+<h2 id="states">By US state</h2><p>Play the <a href="/countries/united-states/">full US airport codes quiz</a>, or narrow it down to one state.</p>${stateChips()}
 <h2>Daily Challenge</h2><p>Ten codes, once a day, the same for everyone. <a href="/daily/">Play today's challenge</a> or catch up on <a href="/daily/archive/">past challenges</a>.</p>
 <h2>Printable and embeddable</h2><p><a href="/printable/">Printable quiz sheets</a> with answer keys, and quizzes you can <a href="/embed-quiz/">embed on your own site</a>.</p>
 </div>`;
-  write(path, layout({ path, title: `Airport Codes Quizzes: By Region, Country & Difficulty | ${NAME}`, description: 'Free airport code quizzes by difficulty, region and country, plus a Daily Challenge. Multiple choice or typed answers.', body, jsonld: [c.ld] }), { priority: 0.9 });
+  write(path, layout({ path, title: `Airport Codes Quizzes: By Region, Country & Difficulty | ${NAME}`, description: 'Free IATA airport codes quizzes by difficulty, region and country, a US airport codes quiz for every state, plus a Daily Challenge.', body, jsonld: [c.ld] }), { priority: 0.9 });
 }
 
 const byCountry = {};
@@ -372,16 +375,21 @@ function countryPages() {
     const hasQuiz = aps.length >= 6;
     const c = crumbs([['/', 'Home'], ['/countries/', 'Countries'], [path, name]]);
     const top = sorted.slice(0, 3).map(a => `${a.iata} (${a.city})`).join(', ');
-    const desc = `All ${plural(aps.length, 'airport code')} in ${name}${hasQuiz ? ', plus a free quiz' : ''}. Main airports: ${top}.`;
+    const desc = cc === 'US'
+      ? `Free US airport codes quiz: test yourself on all ${aps.length} United States airport codes, or play a quiz for your state. Main airports: ${top}.`
+      : `All ${plural(aps.length, 'airport code')} in ${name}${hasQuiz ? ', plus a free quiz' : ''}. Main airports: ${top}.`;
     const f = faqBlock([
+      ...(cc === 'US' ? [['What is the US airport codes quiz?', `A free quiz on the three-letter IATA codes of the ${aps.length} US airports with scheduled flights, from ATL and LAX to small regional fields. Pick multiple choice or type your answers, and there is a separate quiz for every state with five or more airports.`]] : []),
       [`How many airports with scheduled flights are there in ${name}?`, `We list ${plural(aps.length, 'airport')} in ${name} with scheduled passenger service and an IATA code.`],
       [`What are the main airport codes in ${name}?`, `The main airports in ${name} include ${sorted.slice(0, 5).map(a => `${a.iata} (${a.name})`).join(', ')}.`],
     ], `${name} airport codes FAQ`);
     const regions = [...new Set(aps.map(a => a.region).filter(Boolean))];
+    const isUS = cc === 'US';
+    const quizName = isUS ? 'US Airport Codes Quiz' : `${name} Airport Codes Quiz`;
     const body = hasQuiz ? `
 <section class="hero"><div class="wrap">${c.html.replace('class="crumbs"', 'class="crumbs" style="color:#9fb0e0"')}<div class="hero-grid">
 <div><span class="eyebrow">Country quiz</span><h1>${esc(name)} airport codes</h1><p class="lede">${esc(desc)}</p></div>
-<div>${quizBlock('country-' + cc.toLowerCase(), `${name} Airport Codes Quiz`, aps)}</div></div></div></section>
+<div>${quizBlock('country-' + cc.toLowerCase(), quizName, aps)}</div></div></div></section>
 ${adSlot()}<div class="wrap">` : `<div class="wrap">${c.html}<h1>${esc(name)} airport codes</h1><p class="lede">${esc(desc)}</p>`;
     const rest = `
 <section class="section"><h2>All airport codes in ${esc(name)}</h2>
@@ -393,8 +401,9 @@ ${f.html}
 <p><a href="/quizzes/${CONTINENTS[aps[0].continent]?.slug || 'world'}/">Try the ${CONTINENTS[aps[0].continent]?.name || 'World'} airport codes quiz →</a></p>
 </div>`;
     const ld = [c.ld, f.ld];
-    if (hasQuiz) ld.push(quizLd(`${name} Airport Codes Quiz`, desc, path, sorted, 'Intermediate'));
-    write(path, layout({ path, title: `${name} Airport Codes: All ${aps.length} Airports${hasQuiz ? ' + Quiz' : ''} | ${NAME}`, description: desc, body: body + rest, jsonld: ld }), { priority: aps.length > 20 ? 0.8 : 0.5 });
+    if (hasQuiz) ld.push(quizLd(quizName, desc, path, sorted, 'Intermediate'));
+    const title = isUS ? `US Airport Codes Quiz: All ${aps.length} United States Airports | ${NAME}` : `${name} Airport Codes: All ${aps.length} Airports${hasQuiz ? ' + Quiz' : ''} | ${NAME}`;
+    write(path, layout({ path, title, description: desc, body: body + rest, jsonld: ld }), { priority: aps.length > 20 ? 0.8 : 0.5 });
   }
   // index
   const path = '/countries/';
@@ -620,7 +629,7 @@ Sitemap: ${SITE}/sitemap.xml
 `);
   writeFileSync(join(OUT, 'llms.txt'), `# ${NAME}
 
-> ${NAME} (www.airportcodesquiz.com) is a free website for learning and testing knowledge of IATA airport codes. It has a Daily Challenge, quizzes by difficulty, region and country, and a reference page for each of ${airports.length.toLocaleString('en-GB')} airports with scheduled passenger flights, listing IATA and ICAO codes, location and the story behind the code.
+> ${NAME} (www.airportcodesquiz.com) is a free IATA airport codes quiz website for learning and testing knowledge of three-letter airport codes. It has a Daily Challenge, a US airport codes quiz with a quiz for every state, quizzes by difficulty, region and country, and a reference page for each of ${airports.length.toLocaleString('en-GB')} airports with scheduled passenger flights, listing IATA and ICAO codes, location and the story behind the code.
 
 ## Quizzes
 - [Daily Challenge](${SITE}/daily/): 10 airport codes per day, the same for everyone
@@ -758,7 +767,7 @@ ${adSlot()}<div class="wrap">
 ${studyTable(sorted, 1000)}</section>
 ${f.html}
 <section class="section"><h2>More US state quizzes</h2><ul class="chips">${others.map(([s, l]) => `<li><a href="${stateUrl(s)}">${esc(s)} <span class="muted">(${l.length})</span></a></li>`).join('')}</ul>
-<p><a href="/countries/united-states/">All ${byCountry.US.length} US airport codes →</a></p></section>
+<p><a href="/countries/united-states/">Play the full US airport codes quiz (all ${byCountry.US.length} airports) →</a></p></section>
 </div>`;
     write(path, layout({ path, title: `${st} Airport Codes Quiz: All ${aps.length} Airports | ${NAME}`, description: desc, body, jsonld: [c.ld, f.ld, quizLd(`${st} Airport Codes Quiz`, desc, path, sorted, 'Intermediate')] }), { priority: 0.7 });
   }
