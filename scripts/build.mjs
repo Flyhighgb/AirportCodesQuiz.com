@@ -29,6 +29,9 @@ function appCardHtml() {
 <div class="store-btns">${APP_IOS_URL ? `<a class="store-btn" href="${esc(APP_IOS_URL)}" target="_blank" rel="noopener">Download on the App Store</a>` : ''}${APP_ANDROID_URL ? `<a class="store-btn" href="${esc(APP_ANDROID_URL)}" target="_blank" rel="noopener">Get it on Google Play</a>` : ''}</div></section>`;
 }
 const TODAY = new Date().toISOString().slice(0, 10);
+// Date the page content last really changed. Used for sitemap <lastmod> and dateModified,
+// so Google can trust them. Bump it when you change page templates or data, not on every deploy.
+const CONTENT_UPDATED = '2026-12-20';
 // Cache-busting version for CSS/JS, so returning visitors never get stale styles.
 const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js', 'src/learn.js', 'src/sprint.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
 
@@ -536,7 +539,7 @@ function learnPages() {
     const path = `/learn/${art.slug}/`;
     const c = crumbs([['/', 'Home'], ['/learn/', 'Learn'], [path, art.h1]]);
     const f = faqBlock(art.faqs);
-    const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: art.title, description: art.description, url: SITE + path, datePublished: '2026-12-12', dateModified: TODAY, author: { '@type': 'Organization', name: NAME, url: SITE + '/about/' }, publisher: { '@type': 'Organization', name: NAME, logo: { '@type': 'ImageObject', url: SITE + '/apple-touch-icon.png' } }, mainEntityOfPage: SITE + path };
+    const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: art.title, description: art.description, url: SITE + path, datePublished: '2026-12-12', dateModified: CONTENT_UPDATED, author: { '@type': 'Organization', name: NAME, url: SITE + '/about/' }, publisher: { '@type': 'Organization', name: NAME, logo: { '@type': 'ImageObject', url: SITE + '/apple-touch-icon.png' } }, mainEntityOfPage: SITE + path };
     const body = `<div class="wrap narrow prose">${c.html}<article><h1>${esc(art.h1)}</h1>
 <p class="answer">${esc(art.answer)}</p>
 ${art.body}
@@ -596,7 +599,14 @@ function staticPages() {
 }
 
 function seoFiles() {
-  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.map(u => `<url><loc>${u.loc}</loc><lastmod>${TODAY}</lastmod><priority>${u.priority.toFixed(1)}</priority></url>`).join('\n')}\n</urlset>\n`);
+  // Split the sitemap by section so Search Console shows indexing per section.
+  const section = loc => { const seg = loc.slice(SITE.length).split('/')[1]; return seg === 'airports' || seg === 'countries' ? seg : 'pages'; };
+  const groups = {};
+  for (const u of sitemap) (groups[section(u.loc)] ||= []).push(u);
+  for (const [name, urls] of Object.entries(groups)) {
+    writeFileSync(join(OUT, `sitemap-${name}.xml`), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u.loc}</loc><lastmod>${CONTENT_UPDATED}</lastmod><priority>${u.priority.toFixed(1)}</priority></url>`).join('\n')}\n</urlset>\n`);
+  }
+  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(groups).map(n => `<sitemap><loc>${SITE}/sitemap-${n}.xml</loc><lastmod>${CONTENT_UPDATED}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
   writeFileSync(join(OUT, 'robots.txt'), `# Search engines and AI assistants are welcome.
 User-agent: *
 Allow: /
@@ -726,7 +736,7 @@ function insights(a) {
   const rank = [...peers].sort((x, y) => (x.size === y.size ? 0 : x.size === 'large' ? -1 : 1));
   const cLink = `<a href="/countries/${countrySlug[a.country]}/">${esc(theC(a.countryName))}</a>`;
   if (peers.length === 1) facts.push(`${a.iata} is the only airport with scheduled flights and an IATA code in ${cLink}.`);
-  else facts.push(`${a.iata} is one of ${plural(peers.length, 'airport')} with scheduled flights in ${cLink}${a.country === 'US' && a.region && usStates[a.region] ? `, and one of ${plural(usStates[a.region].length, 'airport')} in <a href="${stateUrl(a.region)}">${esc(a.region)}</a>` : ''}.`);
+  else facts.push(`${a.iata} is one of ${plural(peers.length, 'airport')} with scheduled flights in ${cLink}${a.country === 'US' && a.region && usStates[a.region] ? `, and one of ${plural(usStates[a.region].length, 'airport')} in ${usStates[a.region].length >= 5 ? `<a href="${stateUrl(a.region)}">${esc(a.region)}</a>` : esc(a.region)}` : ''}.`);
   void rank;
   // one-letter-off codes
   const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -923,7 +933,7 @@ const EMBEDS = [
 function embedPages() {
   for (const e of EMBEDS) {
     const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(e.title)} | ${NAME}</title>
-<meta name="robots" content="noindex"><link rel="canonical" href="${SITE}/quizzes/${e.slug}/"><link rel="stylesheet" href="/styles.css?v=${V}"></head>
+<meta name="robots" content="noindex"><link rel="stylesheet" href="/styles.css?v=${V}"></head>
 <body class="embed"><div class="embed-wrap">${e.block()}
 <p class="embed-credit">Powered by <a href="${SITE}/quizzes/${e.slug}/?utm_source=embed" target="_blank" rel="noopener">${NAME}</a> · <a href="${SITE}/embed-quiz/" target="_blank" rel="noopener">Embed this quiz</a></p></div>
 <script src="/quiz.js?v=${V}" defer></script></body></html>`;
@@ -1231,6 +1241,8 @@ airlinePage();
 dailyArchivePage();
 countryPages();
 statePages();
+// States with too few airports have no page. Old links to them go to the US page instead of a 404.
+writeFileSync(join(OUT, '_redirects'), Object.entries(usStates).filter(([, l]) => l.length < 5).map(([st]) => `${stateUrl(st)} /countries/united-states/ 301`).join('\n') + '\n');
 printablePages();
 embedPages();
 airportIndex();
