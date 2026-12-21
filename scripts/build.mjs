@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { EASY, STORIES, FAQS, WELL_KNOWN, AIRLINES } from '../src/editorial.mjs';
 import { ARTICLES } from '../src/learn.mjs';
 import { WORLD, EUROPE, US, ASIA, HUBS, DATA_YEAR } from '../src/busiest.mjs';
+import { PUZZLE_THEMES } from '../src/puzzles.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
@@ -31,9 +32,9 @@ function appCardHtml() {
 const TODAY = new Date().toISOString().slice(0, 10);
 // Date the page content last really changed. Used for sitemap <lastmod> and dateModified,
 // so Google can trust them. Bump it when you change page templates or data, not on every deploy.
-const CONTENT_UPDATED = '2026-12-20';
+const CONTENT_UPDATED = '2026-12-21';
 // Cache-busting version for CSS/JS, so returning visitors never get stale styles.
-const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js', 'src/learn.js', 'src/sprint.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
+const V = createHash('sha1').update(['src/styles.css', 'src/quiz.js', 'src/map.js', 'src/tricode.js', 'src/learn.js', 'src/sprint.js', 'src/puzzle-core.js', 'src/puzzles.js'].map(f => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f))).join('')).digest('hex').slice(0, 8);
 
 const airports = JSON.parse(readFileSync(join(ROOT, 'data/airports.json'), 'utf8'));
 const byCode = Object.fromEntries(airports.map(a => [a.iata, a]));
@@ -87,6 +88,7 @@ const NAV = [
   ['/quizzes/', 'Quizzes'],
   ['/airports/', 'Airport codes'],
   ['/countries/', 'Countries'],
+  ['/puzzles/', 'Puzzles'],
   ['/learn/', 'Learn'],
 ];
 
@@ -139,7 +141,7 @@ ${body}
 <div class="foot-grid">
 <div><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"><span>A</span><span>C</span><span>Q</span></span>${NAME}</a>
 <p>The free home of airport code quizzes, games and a complete guide to ${plural(airports.length, 'airport code')}.</p></div>
-<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/practice/">Learn mode</a></li><li><a href="/passport/">Your passport</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
+<div><h4>Play</h4><ul><li><a href="/daily/">Daily Challenge</a></li><li><a href="/daily/tricode/">Tricode puzzle</a></li><li><a href="/practice/">Learn mode</a></li><li><a href="/puzzles/">Airport puzzles</a></li><li><a href="/passport/">Your passport</a></li><li><a href="/quizzes/easy/">Easy quiz</a></li><li><a href="/quizzes/map/">Map quiz</a></li><li><a href="/quizzes/airline-codes/">Airline codes</a></li><li><a href="/quizzes/icao-codes/">ICAO codes</a></li><li><a href="/quizzes/">All quizzes</a></li>${HAS_APP ? '<li><a href="/#app">Get the app</a></li>' : ''}</ul></div>
 <div><h4>Explore</h4><ul><li><a href="/airports/">Airport codes A–Z</a></li><li><a href="/countries/">Codes by country</a></li><li><a href="/cities/">Codes by city</a></li><li><a href="/busiest-airports/">Busiest airports</a></li><li><a href="/airport-codes-list/">Download the list</a></li><li><a href="/learn/">Learn</a></li><li><a href="/printable/">Printable quizzes</a></li><li><a href="/embed-quiz/">Embed a quiz</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>About</h4><ul><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/terms/">Terms of use</a></li></ul></div>
 </div>
@@ -304,6 +306,8 @@ function homePage() {
 </div>
 <section class="section"><h2>Pick your quiz</h2><p>By difficulty, by region, or the codes that make no sense at all. In the US? Try the <a href="/countries/united-states/">US airport codes quiz</a> or a <a href="/quizzes/#states">quiz for your state</a>.</p>
 <div class="cards">${[...SPECIAL, ...QUIZZES].map(quizCard).join('')}</div></section>
+<section class="section"><h2>Airport puzzles</h2><p>Word searches and crosswords for aviation fans, free to play or print. <a href="/puzzles/">All airport puzzles →</a></p>
+<div class="cards"><a class="card" href="/puzzles/word-search/daily/"><span class="emoji" aria-hidden="true">🔎</span><h3>Daily word search</h3><p>12 hidden cities, airports or airlines. New every day.</p></a><a class="card" href="/puzzles/crossword/daily/"><span class="emoji" aria-hidden="true">✏️</span><h3>Daily crossword</h3><p>A mini crossword with clues built on airport codes.</p></a><a class="card" href="/puzzles/word-search/busiest-airports/"><span class="emoji" aria-hidden="true">🌐</span><h3>Busiest airports word search</h3><p>Atlanta, Dubai, Tokyo, London… find them all.</p></a></div></section>
 ${adSlot()}
 <section class="section"><h2>Codes with a story</h2><p>Why is Chicago ORD and Orlando MCO? Tap a code to find out.</p><ul class="chips">${storyChips}</ul></section>
 ${appCardHtml()}
@@ -360,6 +364,7 @@ ${adSlot()}
 <p><a href="/countries/">See all countries →</a></p>
 <h2 id="states">By US state</h2><p>Play the <a href="/countries/united-states/">full US airport codes quiz</a>, or narrow it down to one state.</p>${stateChips()}
 <h2>Daily Challenge</h2><p>Ten codes, once a day, the same for everyone. <a href="/daily/">Play today's challenge</a> or catch up on <a href="/daily/archive/">past challenges</a>.</p>
+<h2>Puzzles</h2><p>Prefer a puzzle? Try an <a href="/puzzles/word-search/">airport word search</a>, an <a href="/puzzles/crossword/">airport crossword</a> or the <a href="/puzzles/">daily puzzles</a>.</p>
 <h2>Printable and embeddable</h2><p><a href="/printable/">Printable quiz sheets</a> with answer keys, and quizzes you can <a href="/embed-quiz/">embed on your own site</a>.</p>
 </div>`;
   write(path, layout({ path, title: `Airport Codes Quizzes: By Region, Country & Difficulty | ${NAME}`, description: 'Free IATA airport codes quizzes by difficulty, region and country, a US airport codes quiz for every state, plus a Daily Challenge.', body, jsonld: [c.ld] }), { priority: 0.9 });
@@ -645,6 +650,7 @@ Sitemap: ${SITE}/sitemap.xml
 - [Daily Challenge](${SITE}/daily/): 10 airport codes per day, the same for everyone
 ${[...SPECIAL, ...QUIZZES].map(q => `- [${q.title}](${SITE}${q.href || `/quizzes/${q.slug}/`}): ${q.blurb}`).join('\n')}
 - [Printable quizzes](${SITE}/printable/): worksheets with answer keys
+- [Airport puzzles](${SITE}/puzzles/): airport word searches and crosswords in ${PUZZLE_THEMES.length} themes, plus a daily word search and daily crossword, playable online or printable
 - [Embed a quiz](${SITE}/embed-quiz/): free iframe quizzes for other websites
 
 ## Reference
@@ -921,7 +927,8 @@ function printablePages() {
   const c = crumbs([['/', 'Home'], [path, 'Printable quizzes']]);
   const body = `<div class="wrap">${c.html}<h1>Printable airport code quizzes</h1>
 <p class="lede">Free worksheets with answer keys. Print them or save as PDF for classrooms, quiz nights, travel games and aviation clubs. Free to use with a link back to this site.</p>
-<div class="cards">${PRINTABLE.map(p => `<a class="card" href="/printable/${p.slug}/"><span class="emoji" aria-hidden="true">🖨️</span><h3>${esc(p.title)}</h3><p>20 codes + answer key</p></a>`).join('')}</div></div>`;
+<div class="cards">${PRINTABLE.map(p => `<a class="card" href="/printable/${p.slug}/"><span class="emoji" aria-hidden="true">🖨️</span><h3>${esc(p.title)}</h3><p>20 codes + answer key</p></a>`).join('')}</div>
+<p>Looking for something different? Every <a href="/puzzles/word-search/">airport word search</a> and <a href="/puzzles/crossword/">airport crossword</a> can be printed too.</p></div>`;
   write(path, layout({ path, title: `Printable Airport Code Quizzes with Answers | ${NAME}`, description: 'Free printable airport code quizzes and worksheets with answer keys: easy, tricky, by region, US, airline and ICAO codes.', body, jsonld: [c.ld] }), { priority: 0.7 });
 }
 
@@ -1139,6 +1146,149 @@ ${f.html}
   write(path, layout({ path, title: `Tricode: Daily Airport Code Puzzle (Like Wordle) | ${NAME}`.length <= 65 ? `Tricode: Daily Airport Code Puzzle (Like Wordle) | ${NAME}` : 'Tricode: Daily Airport Code Puzzle, Like Wordle', description: 'Guess the hidden airport code in 6 tries. A free daily puzzle like Wordle, with distance and direction clues. New code every day.', body, jsonld: [app, c.ld, f.ld], scripts: ['/tricode.js'] }), { priority: 0.9 });
 }
 
+// ---------- Airport puzzles: word searches and crosswords ----------
+const PZ = new Function(readFileSync(join(ROOT, 'src/puzzle-core.js'), 'utf8') + '\nreturn PZ;')();
+const PZ_TYPES = {
+  'word-search': { name: 'Word Search', plural: 'word searches', emoji: '🔎', attr: 'data-wordsearch' },
+  crossword: { name: 'Crossword', plural: 'crosswords', emoji: '✏️', attr: 'data-crossword' },
+};
+const pzUrl = (type, slug) => `/puzzles/${type}/${slug}/`;
+function pzRows(t) {
+  // Rows of { display, code, clue, href, country } for a theme, checked against the airport data.
+  return t.items.map(x => {
+    if (t.kind === 'word') return { display: x[0], code: '', clue: x[1], href: '' };
+    if (t.kind === 'airline') return { display: x[1], code: x[0], clue: `Airline with the code ${x[0]} (${x[2]})`, href: '', country: x[2] };
+    const a = byCode[x[0]];
+    if (!a) { console.warn(`puzzles: unknown airport code ${x[0]} in ${t.slug}`); return null; }
+    const where = a.country === 'US' ? a.region : a.countryName;
+    if (t.kind === 'airport') return { display: x[1], code: x[0], clue: x[2], href: airportUrl(a), country: where, a };
+    return { display: x[1], code: x[0], clue: `City with the airport code ${x[0]} (${where})`, href: airportUrl(a), country: where, a };
+  }).filter(r => r && PZ.clean(r.display).length <= 12);
+}
+const pzWsItems = rows => rows.map(r => [r.display, r.display, r.code, r.href]);
+const pzCwItems = rows => rows.map(r => [r.display, r.clue, r.display, r.href]);
+function wsStatic(rows, seed) {
+  const d = PZ.wordSearch(rows.map(r => ({ answer: r.display })), { seed, count: 12, size: 12 });
+  const cells = d.grid.split('').map(ch => `<span class="ws-cell">${ch}</span>`).join('');
+  return `<div class="ws-wrap"><div class="ws-grid" style="--n:${d.size}">${cells}</div><div class="ws-side"><h2 class="ws-list-h">Find these</h2><ul class="ws-list">${d.placed.map(p => `<li>${rows[p.i].code ? `<span class="code-chip">${esc(rows[p.i].code)}</span>` : ''}<span class="ws-w">${esc(rows[p.i].display)}</span></li>`).join('')}</ul></div></div>`;
+}
+function cwStatic(rows, seed) {
+  const d = PZ.crossword(rows.map(r => ({ answer: r.display })), { seed, count: 12 });
+  const nums = {};
+  d.entries.forEach(e => { nums[e.r * d.w + e.c] = e.num; });
+  const cells = d.grid.split('').map((ch, k) => ch === '#' ? '<div class="cw-cell blk"></div>' : `<div class="cw-cell">${nums[k] ? `<span class="cw-num">${nums[k]}</span>` : ''}</div>`).join('');
+  const list = dir => d.entries.filter(e => e.dir === dir).map(e => `<li><b>${e.num}</b> ${esc(rows[e.i].clue)} (${PZ.enumeration(rows[e.i].display)})</li>`).join('');
+  return `<div class="cw-wrap"><div class="cw-left"><div class="cw-grid" style="--w:${d.w}">${cells}</div></div><div class="cw-clues"><div class="cw-clue-box"><h2>Across</h2><ol class="cw-clue-list">${list('a')}</ol></div><div class="cw-clue-box"><h2>Down</h2><ol class="cw-clue-list">${list('d')}</ol></div></div></div>`;
+}
+function pzWidget(type, cfg, staticHtml) {
+  return `<div class="pz" ${PZ_TYPES[type].attr}><script type="application/json">${jsonScript(cfg)}</script>${staticHtml}<noscript><p>The interactive puzzle needs JavaScript. You can still print this page and solve it on paper.</p></noscript></div>`;
+}
+const pzCard = (type, t) => `<a class="card" href="${pzUrl(type, t.slug)}"><span class="emoji" aria-hidden="true">${t.emoji}</span><h3>${esc(t.title)} ${PZ_TYPES[type].name.toLowerCase()}</h3><p>${esc(t.blurb)}</p></a>`;
+const pzDailyWs = '<a class="card" href="/puzzles/word-search/daily/"><span class="emoji" aria-hidden="true">📅</span><h3>Daily word search</h3><p>A new airport word search every day, the same for everyone.</p><span class="badge easy">Daily</span></a>';
+const pzDailyCw = '<a class="card" href="/puzzles/crossword/daily/"><span class="emoji" aria-hidden="true">🗓️</span><h3>Daily crossword</h3><p>A new mini airport crossword every day.</p><span class="badge medium">Daily</span></a>';
+const pzDailyCards = () => `<a class="card" href="/puzzles/word-search/daily/"><span class="emoji" aria-hidden="true">📅</span><h3>Daily word search</h3><p>A new airport word search every day, the same for everyone.</p><span class="badge easy">Daily</span></a><a class="card" href="/puzzles/crossword/daily/"><span class="emoji" aria-hidden="true">🗓️</span><h3>Daily crossword</h3><p>A new mini airport crossword every day.</p><span class="badge medium">Daily</span></a><a class="card" href="/daily/tricode/"><span class="emoji" aria-hidden="true">🟩</span><h3>Tricode</h3><p>Guess the hidden airport code in 6 tries.</p><span class="badge easy">Daily</span></a>`;
+const pzTitle = (main) => `${main} | ${NAME}`.length <= 65 ? `${main} | ${NAME}` : main;
+const pzApp = (name, path) => ({ '@context': 'https://schema.org', '@type': 'WebApplication', name, applicationCategory: 'GameApplication', operatingSystem: 'Any', url: SITE + path, isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } });
+
+function puzzlePages() {
+  const themes = PUZZLE_THEMES.map(t => ({ ...t, rows: pzRows(t) }));
+  for (const t of themes) {
+    for (const type of Object.keys(PZ_TYPES)) {
+      const T = PZ_TYPES[type], isWs = type === 'word-search';
+      const path = pzUrl(type, t.slug);
+      const h1 = `${t.title} ${T.name.toLowerCase()}`;
+      const c = crumbs([['/', 'Home'], ['/puzzles/', 'Puzzles'], [`/puzzles/${type}/`, `Airport ${T.plural}`], [path, t.title]]);
+      const cfg = isWs ? { id: t.slug, items: pzWsItems(t.rows), seed: 1, count: 12, size: 12 } : { id: t.slug, items: pzCwItems(t.rows), seed: 1, count: 12 };
+      const how = isWs
+        ? `Find the 12 hidden words. Drag across the letters, or tap the first letter and then the last. Words run across, down and diagonally${t.kind !== 'word' ? '. Too easy? Switch to <strong>Show codes</strong> and you only see the ' + (t.kind === 'airline' ? 'airline code' : 'airport code') + ', so you have to work out the word first' : ''}. <strong>Hard</strong> mode adds backwards and upward words. Press <strong>New grid</strong> for a fresh puzzle from ${t.rows.length} words.`
+        : `Click a square or a clue and type your answer. Press the same square again (or the space bar) to switch between across and down. <strong>Check</strong> marks wrong letters in red, and you can reveal a letter or a word if you get stuck. Press <strong>New crossword</strong> for a fresh grid from ${t.rows.length} clues.`;
+      const answerRows = t.rows.map(r => `<tr><td>${r.code ? (r.href ? `<a class="code-chip" href="${r.href}">${esc(r.code)}</a>` : `<span class="code-chip">${esc(r.code)}</span>`) : ''}</td><td>${esc(r.display)}</td><td>${esc(t.kind === 'word' ? r.clue : (r.a ? r.a.name : r.country))}</td></tr>`).join('');
+      const head = t.kind === 'word' ? '<th></th><th>Word</th><th>Meaning</th>' : t.kind === 'airline' ? '<th>Code</th><th>Airline</th><th>Country</th>' : `<th>Code</th><th>${t.kind === 'airport' ? 'Name' : 'City'}</th><th>Airport</th>`;
+      const other = isWs ? 'crossword' : 'word-search';
+      const f = faqBlock(isWs ? [
+        [`How do I play the ${t.short} word search?`, `Find all 12 hidden words in the grid by dragging across the letters, or by tapping the first and last letter. Found words are coloured in and crossed off the list. You get a timer, a hint button and a new grid whenever you want one.`],
+        ['Can I print this word search?', 'Yes. Press Print (or use your browser\'s print menu) and you get the grid and word list on one page, ready for a classroom, a long flight or a quiz night. It is free to use.'],
+        ['What does Show codes do?', t.kind === 'word' ? 'This theme uses airport words rather than codes, so the full word list is always shown.' : `It hides the words and shows only the ${t.kind === 'airline' ? 'two-letter airline code' : 'three-letter airport code'}. You have to know (or guess) the ${t.kind === 'airline' ? 'airline' : t.kind === 'airport' ? 'airport name' : 'city'} before you can find it, which makes it a great way to learn the codes.`],
+      ] : [
+        [`How do I play the ${t.short} crossword?`, 'Click a square or a clue, then type. The cursor moves along the word as you type. Press the same square again or the space bar to switch direction, and use Check if you want to see wrong letters.'],
+        ['Can I print this crossword?', 'Yes. Press Print to get the empty grid and all the clues on one page. It is free to use in classrooms and quiz nights.'],
+        ['Is there a new crossword every day?', 'Yes. The daily airport crossword changes every day at midnight UTC and everyone gets the same puzzle. You can also press New crossword on this page for a fresh grid at any time.'],
+      ]);
+      const body = `<div class="wrap">${c.html}
+<div class="pz-head no-print"><h1>${esc(h1)} <span class="badge">${isWs ? 'Word search' : 'Crossword'}</span></h1>
+<p class="lede">${t.intro}</p></div>
+<h2 class="print-only">${esc(h1)}</h2>
+${pzWidget(type, cfg, isWs ? wsStatic(t.rows, 1) : cwStatic(t.rows, 1))}
+<p class="print-only sheet-foot">More free airport puzzles at www.airportcodesquiz.com/puzzles/</p>
+<div class="no-print">${adSlot()}
+<section class="section"><h2>How to play</h2><p>${how}</p></section>
+<section class="section"><h2>Try the ${esc(t.short)} ${other === 'crossword' ? 'crossword' : 'word search'}</h2><div class="cards">${pzCard(other, t)}${pzDailyCards()}</div></section>
+<section class="section"><details class="pz-answers"><summary>Show all ${t.rows.length} ${t.kind === 'word' ? 'words' : 'answers with codes'}</summary><div class="table-wrap"><table class="list-table"><thead><tr>${head}</tr></thead><tbody>${answerRows}</tbody></table></div></details>
+${t.kind === 'city' || t.kind === 'airport' ? `<p>Want to learn these codes properly? Try the <a href="/quizzes/">airport code quizzes</a> or drill them in <a href="/practice/">Learn mode</a>.</p>` : t.kind === 'airline' ? '<p>Test yourself on the codes in the <a href="/quizzes/airline-codes/">airline codes quiz</a>.</p>' : '<p>Ready for the codes themselves? Start with the <a href="/quizzes/easy/">easy airport codes quiz</a>.</p>'}</section>
+${f.html}
+<section class="section"><h2>More airport ${T.plural}</h2><div class="cards">${themes.filter(x => x.slug !== t.slug).map(x => pzCard(type, x)).join('')}</div></section></div></div>`;
+      const main = isWs ? `Airport Word Search: ${t.title}` : `Airport Crossword: ${t.title}`;
+      const desc = isWs
+        ? `Free ${t.short} word search: find 12 hidden ${t.kind === 'word' ? 'words' : t.kind === 'airline' ? 'airlines' : t.kind === 'airport' ? 'airport names' : 'cities'}${t.kind === 'word' ? '' : ', or play with only the codes shown'}. Play online with a timer or print it.`
+        : `Free ${t.short} crossword: ${t.kind === 'word' ? 'airport words' : 'clues built on ' + (t.kind === 'airline' ? 'airline' : 'airport') + ' codes'}. Play online with check and reveal, get a new grid any time, or print it.`;
+      write(path, layout({ path, title: pzTitle(main), description: desc, body, jsonld: [pzApp(main, path), c.ld, f.ld], scripts: ['/puzzles.js'] }), { priority: 0.7 });
+    }
+  }
+  // Daily puzzles: theme and grid picked from the date in the browser.
+  for (const type of Object.keys(PZ_TYPES)) {
+    const T = PZ_TYPES[type], isWs = type === 'word-search';
+    const path = `/puzzles/${type}/daily/`;
+    const c = crumbs([['/', 'Home'], ['/puzzles/', 'Puzzles'], [`/puzzles/${type}/`, `Airport ${T.plural}`], [path, 'Daily']]);
+    const pool = themes;
+    const cfg = { id: 'daily', daily: true, offset: isWs ? 0 : 3, count: 12, size: 12, themes: pool.map(t => ({ title: t.title, items: isWs ? pzWsItems(t.rows) : pzCwItems(t.rows) })) };
+    const seed = PZ.daySeed(TODAY), t0 = pool[(seed + cfg.offset) % pool.length];
+    const f = faqBlock([
+      [`When does the daily ${T.name.toLowerCase()} change?`, 'Every day at midnight UTC. Everyone gets the same puzzle, so you can race your friends.'],
+      ['What themes are there?', `The theme rotates daily: ${themes.map(t => t.short).join(', ')}.`],
+    ]);
+    const body = `<div class="wrap">${c.html}
+<div class="pz-head no-print"><h1>Daily airport ${T.name.toLowerCase()} <span class="badge">New every day</span></h1>
+<p class="lede">${isWs ? 'A fresh airport word search every day: 12 hidden words, one theme, the same grid for everyone. How fast can you find them all?' : 'A fresh mini airport crossword every day, with clues built on airport and airline codes. The same grid for everyone.'}</p></div>
+${pzWidget(type, cfg, isWs ? wsStatic(t0.rows, seed) : cwStatic(t0.rows, seed))}
+<div class="no-print">${adSlot()}
+<section class="section"><h2>More daily games</h2><div class="cards">${pzDailyCards()}<a class="card" href="/daily/"><span class="emoji" aria-hidden="true">☀️</span><h3>Daily Challenge</h3><p>10 airport codes, same for everyone.</p></a></div></section>
+${f.html}
+<section class="section"><h2>Pick a theme</h2><div class="cards">${themes.map(x => pzCard(type, x)).join('')}</div></section></div></div>`;
+    const main = `Daily Airport ${T.name}: New Every Day`;
+    write(path, layout({ path, title: pzTitle(main), description: isWs ? 'A free airport word search every day. 12 hidden cities, airports or airlines, the same grid for everyone. Play online or print it.' : 'A free mini airport crossword every day, with clues built on airport and airline codes. The same grid for everyone. Play online or print it.', body, jsonld: [pzApp(main, path), c.ld, f.ld], scripts: ['/puzzles.js'] }), { priority: 0.8 });
+  }
+  // Index page per type
+  for (const type of Object.keys(PZ_TYPES)) {
+    const T = PZ_TYPES[type], isWs = type === 'word-search';
+    const path = `/puzzles/${type}/`;
+    const c = crumbs([['/', 'Home'], ['/puzzles/', 'Puzzles'], [path, `Airport ${T.plural}`]]);
+    const body = `<div class="wrap">${c.html}<h1>Airport ${T.plural}</h1>
+<p class="lede">${isWs ? `Free airport word searches you can play online or print. ${themes.length} themes, from the world's busiest airports to airline names, each with a "show codes" mode that turns the puzzle into an airport code quiz.` : `Free airport crosswords you can play online or print. ${themes.length} themes with clues built on airport codes, airline codes and airport words, and a new grid whenever you want one.`}</p>
+<div class="cards">${isWs ? pzDailyWs : pzDailyCw}${themes.map(x => pzCard(type, x)).join('')}</div>
+${adSlot()}
+<p>Prefer the other kind? Try the <a href="/puzzles/${isWs ? 'crossword' : 'word-search'}/">airport ${isWs ? 'crosswords' : 'word searches'}</a>, or see <a href="/puzzles/">all airport puzzles</a>.</p></div>`;
+    write(path, layout({ path, title: pzTitle(`Airport ${isWs ? 'Word Searches' : 'Crosswords'}: Free & Printable`), description: isWs ? `Free airport word searches: ${themes.length} themes including busiest airports, holiday airports, US airports and airlines. Play online or print.` : `Free airport crosswords: ${themes.length} themes with clues built on airport and airline codes. Play online with check and reveal, or print.`, body, jsonld: [c.ld] }), { priority: 0.8 });
+  }
+  // Hub
+  const path = '/puzzles/';
+  const c = crumbs([['/', 'Home'], [path, 'Puzzles']]);
+  const f = faqBlock([
+    ['What airport puzzles are there?', `There are airport word searches and airport crosswords in ${themes.length} themes (${themes.map(t => t.short).join(', ')}), a daily word search, a daily crossword and Tricode, a daily airport code guessing game.`],
+    ['Are the puzzles free and printable?', 'Yes. Every puzzle is free to play online with no sign-up, and every word search and crossword has a Print button for classrooms, quiz nights and long flights.'],
+    ['Do the puzzles help you learn airport codes?', 'Yes. Word searches have a Show codes mode that shows only the airport or airline code, and the crossword clues are built on codes, so you have to know the code to solve them.'],
+  ]);
+  const body = `<div class="wrap">${c.html}<h1>Airport puzzles</h1>
+<p class="lede">Word searches, crosswords and daily brain teasers for aviation fans. All free, all printable, and all secretly teaching you airport codes.</p>
+<h2>Daily puzzles</h2><div class="cards">${pzDailyCards()}</div>
+<h2 id="word-search">Airport word searches</h2><div class="cards">${themes.map(x => pzCard('word-search', x)).join('')}</div>
+${adSlot()}
+<h2 id="crossword">Airport crosswords</h2><div class="cards">${themes.map(x => pzCard('crossword', x)).join('')}</div>
+<section class="section"><h2>More ways to play</h2><p>Prefer a straight quiz? Try the <a href="/quizzes/">airport code quizzes</a>, the <a href="/quizzes/map/">map quiz</a> or the <a href="/printable/">printable quiz sheets</a>.</p></section>
+${f.html}</div>`;
+  const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: 'Airport puzzles', itemListElement: [...themes.map(t => pzUrl('word-search', t.slug)), ...themes.map(t => pzUrl('crossword', t.slug))].map((u, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + u })) };
+  write(path, layout({ path, title: pzTitle('Airport Puzzles: Word Searches & Crosswords'), description: `Free airport puzzles: word searches and crosswords in ${themes.length} themes, plus a daily word search and crossword. Play online or print them.`, body, jsonld: [ld, c.ld, f.ld] }), { priority: 0.8 });
+}
+
 // ---------- Learn mode (spaced repetition) ----------
 function learnPage() {
   const deck = [...new Set([...EASY, ...WORLD.map(x => x[0]), ...WELL_KNOWN, ...EUROPE.slice(0, 60).map(x => x[0]), ...US.slice(0, 50).map(x => x[0]), ...ASIA.slice(0, 50).map(x => x[0])])].filter(c => byCode[c] && /^[A-Z]{3}$/.test(c));
@@ -1230,6 +1380,7 @@ copyFileSync(join(ROOT, 'src/map.js'), join(OUT, 'map.js'));
 copyFileSync(join(ROOT, 'src/tricode.js'), join(OUT, 'tricode.js'));
 copyFileSync(join(ROOT, 'src/learn.js'), join(OUT, 'learn.js'));
 copyFileSync(join(ROOT, 'src/sprint.js'), join(OUT, 'sprint.js'));
+writeFileSync(join(OUT, 'puzzles.js'), readFileSync(join(ROOT, 'src/puzzle-core.js'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/puzzles.js'), 'utf8'));
 
 homePage();
 dailyPage();
@@ -1253,6 +1404,7 @@ tricodePage();
 learnPage();
 passportPage();
 sprintPages();
+puzzlePages();
 airportPages();
 learnPages();
 staticPages();
