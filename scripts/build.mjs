@@ -14,6 +14,9 @@ const OUT = join(ROOT, 'dist');
 const SITE = 'https://www.airportcodesquiz.com';
 const NAME = 'Airport Codes Quiz';
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'hello@airportcodesquiz.com';
+// email_off stops Cloudflare Email Obfuscation rewriting the link to /cdn-cgi/l/email-protection,
+// which crawlers (Ahrefs, Google) report as a broken 404 link.
+const emailLink = () => `<!--email_off--><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a><!--/email_off-->`;
 // AdSense: set ADSENSE_CLIENT (e.g. ca-pub-1234567890123456) in Cloudflare Pages env vars to switch ads on.
 const ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || '';
 const ADSENSE_SLOT = process.env.ADSENSE_SLOT || '';
@@ -576,7 +579,7 @@ function staticPages() {
 <p>Airport names, codes and locations come from <a href="https://ourairports.com/data/" rel="nofollow">OurAirports</a>, a public-domain dataset. We include airports that have an IATA code and scheduled passenger service. Stories and explanations are written by our editors. Airport details change from time to time; if you spot an error, please <a href="/contact/">contact us</a>.</p>
 <h2>Independence</h2><p>We are not affiliated with IATA, ICAO or any airline or airport. The site may show advertising to keep it free.</p>`);
 
-  simplePage('/contact/', 'Contact', 'Get in touch with Airport Codes Quiz.', `<p>Found an error in an airport code, have an idea for a quiz, or want to work with us? Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>`, 0.3);
+  simplePage('/contact/', 'Contact', 'Get in touch with Airport Codes Quiz.', `<p>Found an error in an airport code, have an idea for a quiz, or want to work with us? Email ${emailLink()}.</p>`, 0.3);
 
   simplePage('/privacy/', 'Privacy policy', 'How Airport Codes Quiz handles your data, cookies and advertising.', `
 <p><em>Last updated: ${TODAY}</em></p>
@@ -589,7 +592,7 @@ function staticPages() {
 <p>We may use Google AdSense to show adverts. Third-party vendors, including Google, use cookies to serve ads based on your previous visits to this and other websites. Google's use of advertising cookies enables it and its partners to serve ads based on your visits to this site and/or other sites on the internet. You can opt out of personalised advertising by visiting <a href="https://adssettings.google.com" rel="nofollow">Google Ads Settings</a>, and learn more at <a href="https://policies.google.com/technologies/partner-sites" rel="nofollow">How Google uses information from sites that use its services</a>.</p>
 <p>If you are in the UK, the European Economic Area or Switzerland, we will ask for your consent before using cookies for personalised advertising. You can change your choice at any time using the privacy settings link shown by the consent message.</p>
 <h2>Your rights</h2>
-<p>Depending on where you live, you may have rights to access, correct or delete personal data, or to object to its processing. Contact us at <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+<p>Depending on where you live, you may have rights to access, correct or delete personal data, or to object to its processing. Contact us at ${emailLink()}.</p>
 <h2>Children</h2><p>The site is suitable for all ages, and we do not knowingly collect personal information from children.</p>
 <h2>Changes</h2><p>We may update this policy. The date at the top shows when it last changed.</p>`, 0.2);
 
@@ -954,7 +957,7 @@ function embedPages() {
 <div class="two-col"><div>
 ${EMBEDS.map(e => `<h3>${esc(e.title)}</h3><textarea class="embed-code" readonly rows="3" onclick="this.select()">${esc(snippet(e.slug))}</textarea>`).join('')}
 </div><aside><h3>Preview</h3><iframe src="/embed/easy/" title="Easy airport codes quiz preview" width="100%" height="560" style="border:0" loading="lazy"></iframe></aside></div>
-<p class="muted">Using a quiz? We'd love to hear about it: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p></div>`;
+<p class="muted">Using a quiz? We'd love to hear about it: ${emailLink()}.</p></div>`;
   write(path, layout({ path, title: `Embed a Free Airport Codes Quiz on Your Website | ${NAME}`, description: 'Free embeddable airport code quizzes for blogs, travel sites and classrooms. Copy one line of code to add a playable quiz.', body, jsonld: [c.ld] }), { priority: 0.6 });
 }
 
