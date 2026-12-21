@@ -165,6 +165,8 @@
     ['airline', '🛩️', 'Gate agent', 'Score 8/10 or more on the airline codes quiz'],
     ['explorer', '🧳', 'Explorer', 'Score 8/10 or more on a themed pack'],
     ['challenger', '⚔️', 'Duellist', 'Win a head-to-head challenge'],
+    ['wordsearch', '🔎', 'Eagle eye', 'Finish an airport word search'],
+    ['crossword', '✏️', 'Crossworder', 'Solve an airport crossword without reveals'],
     ['scholar', '🎓', 'Scholar', 'Master 25 codes in Learn mode'],
     ['pilot', '👨‍✈️', 'Captain', 'Score 20+ in Pilot mode'],
     ['crew', '💺', 'Senior crew', 'Score 25+ in Cabin crew mode'],
@@ -209,6 +211,7 @@
   window.ACQ = window.ACQ || {};
   window.ACQ.award = award;
   window.ACQ.stamp = stamp;
+  window.ACQ.confetti = confetti;
   function checkQuizBadges(q) {
     if (q.data.id.indexOf('embed-') === 0) return;
     var id = q.data.id, good = q.count >= 10 && q.correct >= 8;
