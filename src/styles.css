@@ -477,3 +477,4 @@ body.embed { background: transparent; margin: 0; }
   .cw-clues { grid-template-columns: 1fr 1fr; }
   .cw-clue-list li.on { background: none; }
 }
+.pz-next:not(:empty) { margin: 10px 0 4px; }

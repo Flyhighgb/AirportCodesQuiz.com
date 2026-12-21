@@ -24,6 +24,20 @@
     }
     return cfg;
   }
+  // Remember which grid each player is on, so a returning player gets a new grid after solving one.
+  function seedStore(kind, cfg) {
+    var key = 'pz:' + kind + ':' + cfg.id;
+    return {
+      start: function () { return cfg.daily ? cfg.seed : Math.max(1, +store.get(key, cfg.seed || 1) || 1); },
+      save: function (seed) { if (!cfg.daily) store.set(key, seed); }
+    };
+  }
+  function playAnother(box, label, fn) {
+    box.innerHTML = '';
+    var b = btn(label, 'btn-primary btn-lg', fn);
+    box.appendChild(b);
+    setTimeout(function () { try { b.focus({ preventScroll: true }); } catch (e) {} }, 50);
+  }
   function timer(el) {
     var start = Date.now(), stopped = false, id = setInterval(function () { if (!stopped) el.textContent = '⏱ ' + fmt(secs()); }, 1000);
     function secs() { return Math.floor((Date.now() - start) / 1000); }
@@ -36,7 +50,7 @@
     var cfg = cfgOf(root);
     var items = cfg.items.map(function (x) { return { answer: x[0], display: x[1], code: x[2] || '', href: x[3] || '' }; });
     var hasCodes = items.some(function (x) { return x.code; });
-    var seed = cfg.seed || 1, hard = !!cfg.hard, showCodes = false;
+    var seeds = seedStore('ws', cfg), seed = seeds.start(), hard = !!cfg.hard, showCodes = false;
     var data, found, clock, selStart = null, anchored = false, cellsEl = [];
     root.innerHTML = '';
     if (cfg.daily) root.appendChild(h('p', 'pz-daily', '📅 ' + cfg.day + ' · Today\'s theme: ' + cfg.themeTitle));
@@ -59,6 +73,7 @@
     var gridEl = h('div', 'ws-grid'); gridEl.setAttribute('role', 'grid'); gridEl.setAttribute('aria-label', 'Word search grid');
     var listEl = h('ul', 'ws-list');
     var msg = h('p', 'pz-msg'); msg.setAttribute('aria-live', 'polite');
+    var nextBox = h('div', 'pz-next no-print');
     var actions = h('div', 'btn-row no-print');
     if (!cfg.daily) actions.appendChild(btn('🔀 New grid', 'btn-primary', function () { seed++; build(); }));
     actions.appendChild(btn('💡 Hint', 'btn-ghost', hint));
@@ -68,7 +83,7 @@
     side.appendChild(h('h2', 'ws-list-h', 'Find these'));
     side.appendChild(listEl);
     wrap.appendChild(gridEl); wrap.appendChild(side);
-    root.appendChild(bar); root.appendChild(wrap); root.appendChild(msg); root.appendChild(actions);
+    root.appendChild(bar); root.appendChild(wrap); root.appendChild(msg); root.appendChild(nextBox); root.appendChild(actions);
 
     function drawModes() {
       seg(modeBtns, [['words', 'Show words'], ['codes', 'Show codes']], showCodes ? 'codes' : 'words', function (v) { showCodes = v === 'codes'; drawModes(); drawList(); });
@@ -76,7 +91,7 @@
     }
     function build() {
       data = PZ.wordSearch(items, { seed: seed, count: cfg.count || 12, size: cfg.size || 12, hard: hard });
-      found = {};
+      found = {}; seeds.save(seed); nextBox.innerHTML = '';
       gridEl.innerHTML = ''; cellsEl = [];
       gridEl.style.setProperty('--n', data.size);
       for (var k = 0; k < data.grid.length; k++) {
@@ -148,6 +163,11 @@
       if (isBest) store.set(key, t);
       msg.textContent = '🎉 All ' + data.placed.length + ' found in ' + fmt(t) + '!' + (isBest ? ' New personal best.' : ' Your best: ' + fmt(best) + '.');
       celebrate(root, 'wordsearch');
+      if (cfg.daily) playAnother(nextBox, '🔎 Play a themed word search', function () { location.href = '/puzzles/word-search/'; });
+      else {
+        seeds.save(seed + 1);
+        playAnother(nextBox, '▶️ Play another grid', function () { seed++; build(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      }
       store.set('ws-done', store.get('ws-done', 0) + 1);
     }
     function hint() {
@@ -186,7 +206,7 @@
   function Crossword(root) {
     var cfg = cfgOf(root);
     var items = cfg.items.map(function (x) { return { answer: x[0], clue: x[1], display: x[2] || x[0], href: x[3] || '' }; });
-    var seed = cfg.seed || 1, data, cells, inputs, active = null, dir = 'a', clock, solved = false;
+    var seeds = seedStore('cw', cfg), seed = seeds.start(), data, cells, inputs, active = null, dir = 'a', clock, solved = false;
     root.innerHTML = '';
     if (cfg.daily) root.appendChild(h('p', 'pz-daily', '📅 ' + cfg.day + ' · Today\'s theme: ' + cfg.themeTitle));
     var bar = h('div', 'pz-bar no-print'), tm = h('span', 'pz-timer'), cnt = h('span', 'pz-count');
@@ -195,6 +215,7 @@
     var gridEl = h('div', 'cw-grid');
     var cluesEl = h('div', 'cw-clues');
     var msg = h('p', 'pz-msg'); msg.setAttribute('aria-live', 'polite');
+    var nextBox = h('div', 'pz-next no-print');
     var actions = h('div', 'btn-row no-print');
     actions.appendChild(btn('✔️ Check', 'btn-primary', check));
     actions.appendChild(btn('💡 Reveal letter', 'btn-ghost', function () { reveal(false); }));
@@ -204,13 +225,13 @@
     var wrap = h('div', 'cw-wrap'), left = h('div', 'cw-left');
     left.appendChild(cur); left.appendChild(gridEl);
     wrap.appendChild(left); wrap.appendChild(cluesEl);
-    root.appendChild(bar); root.appendChild(wrap); root.appendChild(msg); root.appendChild(actions);
+    root.appendChild(bar); root.appendChild(wrap); root.appendChild(msg); root.appendChild(nextBox); root.appendChild(actions);
 
     function entryCells(e) { var out = []; for (var n = 0; n < e.len; n++) out.push((e.r + (e.dir === 'd' ? n : 0)) * data.w + e.c + (e.dir === 'a' ? n : 0)); return out; }
     function entriesAt(k) { return data.entries.filter(function (e) { return entryCells(e).indexOf(k) >= 0; }); }
     function build() {
       data = PZ.crossword(items, { seed: seed, count: cfg.count || 12, maxSize: cfg.maxSize || 13 });
-      solved = false; active = null; msg.textContent = '';
+      solved = false; active = null; msg.textContent = ''; seeds.save(seed); nextBox.innerHTML = '';
       gridEl.innerHTML = ''; cells = []; inputs = {};
       gridEl.style.setProperty('--w', data.w);
       var nums = {};
@@ -317,6 +338,11 @@
       var used = cells.some(function (c) { return c.classList.contains('rev'); });
       msg.textContent = '🎉 Solved in ' + fmt(clock.secs()) + '!' + (used ? ' (with some reveals)' : '');
       if (!used) celebrate(root, 'crossword'); else if (window.ACQ && window.ACQ.confetti) window.ACQ.confetti(root, 40);
+      if (cfg.daily) playAnother(nextBox, '✏️ Play a themed crossword', function () { location.href = '/puzzles/crossword/'; });
+      else {
+        seeds.save(seed + 1);
+        playAnother(nextBox, '▶️ Play another crossword', function () { seed++; build(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      }
     }
     build();
   }
